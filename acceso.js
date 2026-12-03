@@ -13,8 +13,6 @@
 
 export const CORREOS_AUTORIZADOS = [
   "admin@six.com",
-  // "jefe.jurisdiccion@salud.yucatan.gob.mx",
-  // "subjefe@salud.yucatan.gob.mx",
 ];
 
 export function esCorreoAutorizado(correo) {
