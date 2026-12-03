@@ -281,14 +281,32 @@
   <!-- 🌓 Aplica el modo de color guardado antes de pintar (evita parpadeo) -->
   <script>try{document.documentElement.dataset.tema=localStorage.getItem("js2_tema")||"oscuro"}catch(e){document.documentElement.dataset.tema="oscuro"}</script>
   <!-- 📐 Tema "plano técnico" (colores, botones, tablas, hojas y cajetín) -->
-  <link rel="stylesheet" href="plano.css?v=6">
-  <script src="plano.js?v=7" defer></script>
+  <link rel="stylesheet" href="plano.css?v=8">
+  <script src="plano.js?v=8" defer></script>
   <!-- 🔒 Guardia de sesión: solo correos autorizados (acceso completo), bitácora y cierre por inactividad -->
   <style id="guardia-sesion">body{visibility:hidden}</style>
   <script type="module">
     import { protegerPagina } from "./seguridad.js";
     protegerPagina();
   </script>
+  <!-- Estilos de la atención de reportes de fallas -->
+  <style>
+    .aviso-reportes-pendientes { align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 18px; border: 1px dashed var(--borde-suave); }
+    .aviso-reportes-pendientes > span:not(.prioridad) { flex: 1 1 260px; }
+    .aviso-reportes-pendientes .btn-submit { padding: 8px 14px; cursor: pointer; }
+    .opciones-registro { display: grid; gap: 10px; }
+    .opciones-registro button { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 13px 16px; cursor: pointer; width: 100%; }
+    .opciones-registro button[disabled] { opacity: .45; cursor: not-allowed; }
+    .contador-reportes { margin-left: 6px; padding: 1px 8px; border: 1px solid currentColor; font-size: .68rem; }
+    .lista-reportes { display: grid; gap: 8px; max-height: 52vh; overflow-y: auto; text-align: left; }
+    .opcion-reporte { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; cursor: pointer; text-align: left;
+                      background: transparent; border: 1px solid var(--borde-suave); color: inherit; font: inherit; }
+    .opcion-reporte:hover, .opcion-reporte:focus-visible { border-color: var(--yucatan-guinda); background: var(--yucatan-guinda-suave); }
+    .or-texto { flex: 1; min-width: 0; }
+    .or-texto b { display: block; }
+    .or-texto small, .or-fecha { opacity: .7; font-size: .78rem; }
+    .aviso-reporte { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; margin-bottom: 14px; border: 1px dashed var(--borde-suave); }
+  </style>
 </head>
 <body>
   <!-- 🏛️ Encabezado institucional permanente (igual en todas las páginas) -->
@@ -316,6 +334,9 @@
       <h2>Historial de <span>Mantenimientos</span></h2>
       <button class="btn-nuevo" onclick="abrirModalNuevoMantenimiento()"><i class="fa-solid fa-plus"></i> Registrar Servicio</button>
     </div>
+
+    <!-- Aviso de reportes de fallas pendientes (lo llena el script) -->
+    <div id="avisoReportes" class="aviso-reportes-pendientes" style="display:none;"></div>
 
     <!-- BUSCADOR -->
     <div class="controles-barra">
@@ -352,7 +373,9 @@
   <!-- SCRIPT DE FIREBASE Y LÓGICA -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getFirestore, collection, getDocs, addDoc, updateDoc, doc, query, where, Timestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, collection, getDocs, addDoc, updateDoc, doc, query, where, Timestamp, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getAuth } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { PRIORIDADES, circuloPrioridad, ordenarReportes, fechaDe, escaparHtml as esc } from "./catalogos.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD_y1EWlyWL054e1k8T3mkB8ROUoMD3tWs",
@@ -369,6 +392,9 @@
 
     let listaMantenimientos = [];
     let listaEquiposCompletos = [];
+    let listaReportesPendientes = [];
+    let reporteEnAtencion = null;     // reporte de falla que se está atendiendo (si lo hay)
+    const auth = getAuth(app);
 
     async function cargarDatos() {
       try {
@@ -377,6 +403,13 @@
         snapEquipos.forEach(docSnap => {
           listaEquiposCompletos.push({ id: docSnap.id, ...docSnap.data() });
         });
+
+        // Reportes de fallas pendientes (para la opción "Seleccionar reporte")
+        try {
+          const snapRep = await getDocs(query(collection(db, "reportes_fallas"), where("estado", "==", "PENDIENTE")));
+          listaReportesPendientes = snapRep.docs.map(d => ({ id: d.id, ...d.data() })).sort(ordenarReportes);
+        } catch (e) { listaReportesPendientes = []; }
+        actualizarAvisoReportes();
 
         const snapMantenimientos = await getDocs(collection(db, "mantenimientos"));
         listaMantenimientos = [];
@@ -439,25 +472,95 @@
 
     // 1. Preguntar si desea escanear o ingresar manualmente
     window.abrirModalNuevoMantenimiento = function() {
+      reporteEnAtencion = null;
+      const n = listaReportesPendientes.length;
       Swal.fire({
         title: 'Registrar Mantenimiento',
-        text: 'Seleccione el método para identificar el equipo:',
+        html: `
+          <p style="margin-bottom:16px;">Seleccione el método para identificar el equipo:</p>
+          <div class="opciones-registro">
+            <button type="button" class="btn-submit" data-opcion="reporte" ${n ? "" : "disabled"}>
+              <i class="fa-solid fa-triangle-exclamation"></i> Seleccionar reporte de falla
+              <span class="contador-reportes">${n} pendiente${n === 1 ? "" : "s"}</span>
+            </button>
+            <button type="button" class="btn-volver" data-opcion="qr"><i class="fa-solid fa-qrcode"></i> Escanear código QR</button>
+            <button type="button" class="btn-volver" data-opcion="manual"><i class="fa-solid fa-keyboard"></i> Ingresar / seleccionar manual</button>
+          </div>`,
         icon: 'question',
-        showDenyButton: true,
+        showConfirmButton: false,
         showCancelButton: true,
-        confirmButtonText: '<i class="fa-solid fa-qrcode"></i> Escanear Código QR',
-        denyButtonText: '<i class="fa-solid fa-keyboard"></i> Ingresar / Seleccionar Manual',
         cancelButtonText: 'Cancelar',
-        confirmButtonColor: '#8A1538',
-        denyButtonColor: '#71717a'
-      }).then((result) => {
-        if (result.isConfirmed) {
-          iniciarEscanerParaMantenimiento();
-        } else if (result.isDenied) {
-          mostrarFormularioMantenimiento("", "");
+        didOpen: (popup) => {
+          popup.querySelectorAll("[data-opcion]").forEach((b) => b.addEventListener("click", () => {
+            const op = b.dataset.opcion;
+            Swal.close();
+            setTimeout(() => {
+              if (op === "reporte") seleccionarReporte();
+              else if (op === "qr") iniciarEscanerParaMantenimiento();
+              else mostrarFormularioMantenimiento("", "");
+            }, 150);
+          }));
         }
       });
     };
+
+    // 1-b. Elegir un reporte de falla pendiente: sus datos llenan el formulario
+    window.seleccionarReporte = function() {
+      if (!listaReportesPendientes.length) {
+        Swal.fire('Sin reportes', 'No hay reportes de fallas pendientes.', 'info');
+        return;
+      }
+      const filas = listaReportesPendientes.map((r) => {
+        const f = fechaDe(r.fecha);
+        return `
+          <button type="button" class="opcion-reporte" data-id="${r.id}">
+            ${circuloPrioridad(r.prioridad, false)}
+            <span class="or-texto">
+              <b>${esc(r.falla)}</b>
+              <small>${esc(r.centroSalud || "—")} · ${esc(r.clues || "")} · Serie ${esc(r.numeroSerie || "S/N")}${r.departamento ? " · " + esc(r.departamento) : ""}</small>
+            </span>
+            <small class="or-fecha">${f ? f.toLocaleDateString("es-MX", { day: "2-digit", month: "short" }) : ""}</small>
+          </button>`;
+      }).join("");
+      Swal.fire({
+        title: 'Seleccionar reporte de falla',
+        html: `<p style="margin-bottom:12px;">Ordenados por prioridad. Elige el reporte que vas a atender:</p><div class="lista-reportes">${filas}</div>`,
+        width: 680,
+        showConfirmButton: false,
+        showCancelButton: true,
+        cancelButtonText: 'Volver',
+        didOpen: (popup) => {
+          popup.querySelectorAll(".opcion-reporte").forEach((b) => b.addEventListener("click", () => {
+            const r = listaReportesPendientes.find((x) => x.id === b.dataset.id);
+            Swal.close();
+            setTimeout(() => atenderReporte(r), 150);
+          }));
+        }
+      }).then((res) => { if (res.dismiss === Swal.DismissReason.cancel) abrirModalNuevoMantenimiento(); });
+    };
+
+    function atenderReporte(r) {
+      if (!r) return;
+      reporteEnAtencion = r;
+      const eq = listaEquiposCompletos.find((e) => e.id === r.equipoId) ||
+                 listaEquiposCompletos.find((e) => e.codigoInterno === r.codigoInterno);
+      if (!eq) {
+        Swal.fire('Equipo no encontrado', 'El equipo de este reporte ya no está en el inventario.', 'warning');
+        reporteEnAtencion = null;
+        return;
+      }
+      mostrarFormularioMantenimiento(eq.codigoInterno, eq.numeroSerie || "");
+    }
+
+    function actualizarAvisoReportes() {
+      const el = document.getElementById("avisoReportes");
+      if (!el) return;
+      const n = listaReportesPendientes.length;
+      const altas = listaReportesPendientes.filter((r) => r.prioridad === "ALTA").length;
+      el.style.display = n ? "flex" : "none";
+      el.innerHTML = `${circuloPrioridad(altas ? "ALTA" : "MEDIA", false)} <span>Hay <b>${n}</b> reporte${n === 1 ? "" : "s"} de falla pendiente${n === 1 ? "" : "s"}${altas ? ` (<b>${altas}</b> de prioridad alta)` : ""}.</span>
+        <button type="button" class="btn-submit" onclick="seleccionarReporte()">Atender reporte</button>`;
+    }
 
     // 2. Abrir escáner con opción de respaldo manual
     function iniciarEscanerParaMantenimiento() {
@@ -554,10 +657,18 @@
         `<option value="${eq.codigoInterno}" data-serie="${eq.numeroSerie || ''}" ${eq.codigoInterno === codigoPrellenado ? 'selected' : ''}>${eq.codigoInterno} (${eq.marca || ''} ${eq.modelo || ''})</option>`
       ).join('');
 
+      const r = reporteEnAtencion;
+      const avisoReporte = r ? `
+            <div class="aviso-reporte">
+              ${circuloPrioridad(r.prioridad)}
+              <div><b>Atendiendo reporte: ${esc(r.falla)}</b><br>
+              <small>${esc(r.centroSalud || "")} · CLUES ${esc(r.clues || "—")}${r.departamento ? " · " + esc(r.departamento) : ""}${r.comentarios ? " · “" + esc(r.comentarios) + "”" : ""}</small></div>
+            </div>` : "";
       Swal.fire({
         title: 'Registrar Mantenimiento o Servicio',
         html: `
           <div style="text-align: left; font-size: 0.9rem;">
+            ${avisoReporte}
             <p><strong>Código Interno del Equipo:</strong> 
               <select id="newCodigo" class="swal2-input" style="margin:5px 0 10px 0; width:100%; font-size:0.9rem;" onchange="actualizarSerieManual(this)">
                 <option value="">Seleccione o escanee un equipo...</option>
@@ -585,6 +696,12 @@
         cancelButtonText: 'Cancelar',
         confirmButtonColor: '#8A1538',
         didOpen: () => {
+          if (r) {
+            // Datos tomados del reporte de falla
+            document.getElementById("newTipo").value = "CORRECTIVO";
+            document.getElementById("newFecha").value = new Date().toISOString().slice(0, 10);
+            document.getElementById("newDesc").value = `Reporte de falla: ${r.falla} (${PRIORIDADES[r.prioridad]?.corta || ""}).${r.comentarios ? " Comentarios: " + r.comentarios + "." : ""}\nAcciones realizadas: `;
+          }
           if (codigoPrellenado) {
             const selectEl = document.getElementById("newCodigo");
             selectEl.value = codigoPrellenado;
@@ -618,14 +735,28 @@
           try {
             Swal.fire({ title: 'Registrando...', text: 'Guardando servicio y actualizando equipo', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
-            await addDoc(collection(db, "mantenimientos"), {
+            const r = reporteEnAtencion;
+            const nuevoMant = await addDoc(collection(db, "mantenimientos"), {
               codigoInterno: data.codigoInterno,
               numeroSerie: data.numeroSerie,
               tipoServicio: data.tipoServicio,
               tecnico: data.tecnico,
               fechaServicio: data.fechaStr ? Timestamp.fromDate(new Date(data.fechaStr + "T00:00:00")) : Timestamp.now(),
-              descripcion: data.descripcion
+              descripcion: data.descripcion,
+              // Vínculo con el reporte de falla atendido (si lo hay)
+              ...(r ? { reporteId: r.id, falla: r.falla, prioridad: r.prioridad, clues: r.clues || "", centroSalud: r.centroSalud || "" } : {})
             });
+
+            // El reporte de falla queda como ATENDIDO
+            if (r) {
+              await updateDoc(doc(db, "reportes_fallas", r.id), {
+                estado: "ATENDIDO",
+                mantenimientoId: nuevoMant.id,
+                fechaAtencion: serverTimestamp(),
+                atendidoPor: { uid: auth.currentUser?.uid || "", email: (auth.currentUser?.email || "").toLowerCase(), nombre: window.usuarioActual?.nombre || auth.currentUser?.email || "" },
+                tecnico: data.tecnico
+              });
+            }
 
             const q = query(collection(db, "equipos"), where("codigoInterno", "==", data.codigoInterno));
             const querySnapshot = await getDocs(q);
@@ -634,11 +765,13 @@
               const equipoDocRef = querySnapshot.docs[0].ref;
               await updateDoc(equipoDocRef, { estado: "MANTENIMIENTO" });
             }
-            window.registrarActividad?.("MANTENIMIENTO", `Registró servicio ${data.tipoServicio} al equipo ${data.codigoInterno} (técnico: ${data.tecnico})`);
+            window.registrarActividad?.("MANTENIMIENTO", `Registró servicio ${data.tipoServicio} al equipo ${data.codigoInterno} (técnico: ${data.tecnico})${r ? ` · atendió el reporte "${r.falla}"` : ""}`);
+            reporteEnAtencion = null;
 
             Swal.fire({
               title: '¡Registrado y Actualizado!',
-              text: 'El servicio se guardó y el equipo cambió su estado a MANTENIMIENTO.',
+              text: r ? 'El servicio se guardó, el equipo cambió a MANTENIMIENTO y el reporte de falla quedó como ATENDIDO.'
+                      : 'El servicio se guardó y el equipo cambió su estado a MANTENIMIENTO.',
               icon: 'success',
               confirmButtonColor: '#8A1538'
             });
@@ -680,7 +813,15 @@
       });
     };
 
-    cargarDatos();
+    // Si se llega desde la bandeja ("Atender"), se abre el formulario con ese reporte
+    cargarDatos().then(() => {
+      const id = new URLSearchParams(location.search).get("reporte");
+      if (!id) return;
+      history.replaceState(null, "", location.pathname);
+      const r = listaReportesPendientes.find((x) => x.id === id);
+      if (r) atenderReporte(r);
+      else Swal.fire('Reporte no disponible', 'Ese reporte ya fue atendido o cerrado.', 'info');
+    });
   </script>
 </body>
 </html>

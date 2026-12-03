@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reportar falla | Jurisdicción Sanitaria No. 2</title>
+
+  <!-- Tipografía (Inter) e íconos (FontAwesome) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- SweetAlert2 para ventanas emergentes -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- Lector de códigos QR con la cámara -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    /* ---------- Estructura base (los colores los pone plano.css según el modo) ---------- */
+    :root {
+      --yucatan-guinda: #8A1538;
+      --yucatan-guinda-suave: rgba(138, 21, 56, 0.08);
+      --yucatan-dorado: #C59B49;
+      --yucatan-dorado-suave: #FAF6EE;
+      --bg-principal: #f4f3ef;
+      --bg-tarjeta: #ffffff;
+      --texto-titulos: #18181b;
+      --texto-cuerpo: #4a4a52;
+      --texto-mutado: #71717a;
+      --borde-suave: #e5e2dc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-principal);
+      color: var(--texto-cuerpo);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+    nav {
+      background-color: var(--bg-tarjeta);
+      border-bottom: 1px solid var(--borde-suave);
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .nav-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .nav-acciones { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn-volver {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 16px; font-size: 0.85rem; font-weight: 700; text-decoration: none; cursor: pointer;
+    }
+    .nav-title { font-weight: 800; color: var(--texto-titulos); font-size: 1.1rem; }
+    .nav-title span { color: var(--yucatan-guinda); }
+    .main-container {
+      max-width: 1180px;
+      width: 94%;
+      margin: 32px auto 60px auto;
+      padding: 30px;
+      background-color: var(--bg-tarjeta);
+      border: 1px solid var(--borde-suave);
+    }
+    .header-seccion { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+    .header-seccion h2 { color: var(--texto-titulos); font-size: 1.9rem; font-weight: 800; }
+    .header-seccion h2 span { color: var(--yucatan-guinda); }
+    .sub { margin-top: 6px; color: var(--texto-mutado); line-height: 1.5; max-width: 720px; }
+    footer { text-align: center; padding: 22px; font-size: 0.8rem; color: var(--texto-mutado); border-top: 1px solid var(--borde-suave); }
+    .vacio { text-align: center; padding: 26px !important; opacity: .75; white-space: normal !important; }
+  </style>
+  <style>
+    /* ---------- Reportar falla ---------- */
+    .paso { margin-top: 26px; }
+    .paso-titulo { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-weight: 800; color: var(--texto-titulos); font-size: 1.05rem; }
+    .paso-num { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid currentColor; font-size: 0.8rem; }
+
+    .pestanas { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--borde-suave); width: fit-content; }
+    .pestana { padding: 10px 18px; background: transparent; border: none; border-right: 1px solid var(--borde-suave); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; color: var(--texto-cuerpo); font-weight: 600; }
+    .pestana:last-child { border-right: none; }
+    .pestana.activa { background: var(--yucatan-guinda); color: #fff; }
+    .panel-busqueda { margin-top: 14px; display: none; }
+    .panel-busqueda.activo { display: block; }
+    .fila-busqueda { display: flex; gap: 10px; flex-wrap: wrap; }
+    .fila-busqueda input, .fila-busqueda select { flex: 1 1 320px; padding: 11px 14px; border: 1px solid var(--borde-suave); font-size: 0.95rem; }
+    #reader { width: 100%; max-width: 420px; margin: 4px 0 12px; overflow: hidden; }
+    .ayuda { font-size: 0.82rem; color: var(--texto-mutado); margin-top: 8px; }
+
+    /* Ficha del equipo seleccionado (estilo cajetín) */
+    .ficha { display: none; margin-top: 18px; border: 1px solid var(--borde-suave); }
+    .ficha.visible { display: block; }
+    .ficha-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ficha-celda { padding: 10px 14px; border-right: 1px solid var(--borde-suave); border-bottom: 1px solid var(--borde-suave); min-width: 0; }
+    .ficha-celda:nth-child(3n) { border-right: none; }
+    .ficha-celda small { display: block; font-size: 0.62rem; letter-spacing: .14em; text-transform: uppercase; opacity: .65; }
+    .ficha-celda b { display: block; margin-top: 3px; color: var(--texto-titulos); overflow-wrap: anywhere; }
+    .ficha-celda input { width: 100%; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--borde-suave); }
+    .ficha-pie { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; }
+    .aviso-ubicacion { display: none; padding: 10px 14px; border-bottom: 1px dashed var(--borde-suave); font-size: 0.85rem; }
+    .aviso-ubicacion.visible { display: block; }
+    @media (max-width: 720px) { .ficha-grid { grid-template-columns: 1fr 1fr; } .ficha-celda:nth-child(3n) { border-right: 1px solid var(--borde-suave); } .ficha-celda:nth-child(2n) { border-right: none; } }
+
+    /* Tarjetas de falla */
+    .fallas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .opcion-falla { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--borde-suave); cursor: pointer; transition: border-color .2s, background-color .2s; }
+    .opcion-falla input { position: absolute; opacity: 0; pointer-events: none; }
+    .opcion-falla i.icono { width: 34px; height: 34px; display: grid; place-items: center; border: 1px dashed currentColor; border-radius: 50%; color: var(--yucatan-guinda); flex-shrink: 0; }
+    .opcion-falla .nombre { font-weight: 700; color: var(--texto-titulos); line-height: 1.2; }
+    .opcion-falla .prioridad { margin-top: 4px; }
+    .opcion-falla:hover { border-color: var(--yucatan-guinda); }
+    .opcion-falla:has(input:checked) { border-color: var(--yucatan-guinda); background: var(--yucatan-guinda-suave); outline: 1px solid var(--yucatan-guinda); }
+    .opcion-falla:has(input:focus-visible) { outline: 2px dashed var(--yucatan-guinda); outline-offset: 2px; }
+
+    textarea#comentarios { width: 100%; min-height: 90px; padding: 12px; border: 1px solid var(--borde-suave); resize: vertical; font-family: inherit; }
+    .acciones-final { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+    .btn-enviar { padding: 13px 26px; font-weight: 700; cursor: pointer; }
+  </style>
+
+  <!-- 🦅 Fondo institucional (ala) -->
+  <style>
+    /* Tamaño del ala: igual en el fondo, el banner y el pie, para que se vea como una sola imagen */
+    :root { --ala-ancho: min(48vw, 640px, calc(100vh * 0.852)); }
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: var(--ala-ancho);
+      height: 100vh;
+      background: url("img/fondo_ala.png") left top / 100% auto no-repeat;
+      pointer-events: none;
+      z-index: -1;
+    }
+    /* El banner y el pie conservan su color, pero muestran el ala alineada con el fondo */
+    nav, footer, .header-institucional {
+      background-image: url("img/fondo_ala.png");
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      background-position: left top;
+      background-size: var(--ala-ancho) auto;
+    }
+  </style>
+  <!-- 🌓 Aplica el modo de color guardado antes de pintar (evita parpadeo) -->
+  <script>try{document.documentElement.dataset.tema=localStorage.getItem("js2_tema")||"oscuro"}catch(e){document.documentElement.dataset.tema="oscuro"}</script>
+  <!-- 📐 Tema "plano técnico" (colores, botones, tablas, hojas y cajetín) -->
+  <link rel="stylesheet" href="plano.css?v=8">
+  <script src="plano.js?v=8" defer></script>
+  <!-- 🔒 Guardia de sesión: solo correos autorizados (acceso completo), bitácora y cierre por inactividad -->
+  <style id="guardia-sesion">body{visibility:hidden}</style>
+  <script type="module">
+    import { protegerPagina } from "./seguridad.js";
+    protegerPagina();
+  </script>
+</head>
+<body>
+  <!-- 🏛️ Encabezado institucional permanente (igual en todas las páginas) -->
+  <header class="header-institucional">
+    <div class="encabezado-plano">
+      <img class="img-tema-oscuro" src="img/encabezado_plano_izq.png" alt="Gobierno del Estado de Yucatán - Servicios de Salud de Yucatán">
+      <img class="img-tema-claro" src="img/encabezado_claro_izq.png" alt="Gobierno del Estado de Yucatán - Servicios de Salud de Yucatán">
+      <img class="img-tema-oscuro" src="img/encabezado_plano_der.png" alt="Plataforma de Salud Yucatán">
+      <img class="img-tema-claro" src="img/encabezado_claro_der.png" alt="Plataforma de Salud Yucatán">
+    </div>
+  </header>
+
+  <nav>
+    <div class="nav-left">
+      <a href="index.html" class="btn-volver"><i class="fa-solid fa-arrow-left"></i> Inicio</a>
+      <div class="nav-title">Reportar <span>falla</span></div>
+    </div>
+    <div class="nav-acciones">
+      <a href="fallas.html" class="btn-volver"><i class="fa-solid fa-inbox"></i> Bandeja de reportes</a>
+    </div>
+  </nav>
+
+  <!--
+    REPORTE DE FALLAS
+    1. Se elige el equipo: por No. de serie, de la lista o escaneando su código QR.
+    2. Se elige la falla; la prioridad se asigna sola (catalogos.js).
+    3. Se guarda en la colección "reportes_fallas" y aparece en la bandeja (fallas.html).
+  -->
+  <main class="main-container">
+    <div class="header-seccion">
+      <div>
+        <h2>Reporte de <span>falla</span></h2>
+        <p class="sub">Identifica el equipo de cómputo, indica la falla que presenta y envía el reporte. La prioridad se asigna automáticamente.</p>
+      </div>
+    </div>
+
+    <!-- PASO 1: EQUIPO -->
+    <section class="paso">
+      <div class="paso-titulo"><span class="paso-num">1</span> Equipo con falla</div>
+
+      <div class="pestanas" role="tablist" aria-label="Forma de seleccionar el equipo">
+        <button type="button" class="pestana activa" data-panel="panelSerie" role="tab"><i class="fa-solid fa-barcode"></i> No. de serie</button>
+        <button type="button" class="pestana" data-panel="panelLista" role="tab"><i class="fa-solid fa-list"></i> Lista de equipos</button>
+        <button type="button" class="pestana" data-panel="panelQr" role="tab"><i class="fa-solid fa-qrcode"></i> Escanear QR</button>
+      </div>
+
+      <div class="panel-busqueda activo" id="panelSerie">
+        <div class="fila-busqueda">
+          <input type="text" id="inputSerie" list="listaSeries" placeholder="Escribe el número de serie, ej. M72AE2QS" autocomplete="off">
+          <datalist id="listaSeries"></datalist>
+          <button type="button" class="btn-submit" id="btnBuscarSerie"><i class="fa-solid fa-magnifying-glass"></i> Buscar</button>
+        </div>
+        <p class="ayuda">Al escribir aparecen sugerencias de los números de serie registrados.</p>
+      </div>
+
+      <div class="panel-busqueda" id="panelLista">
+        <div class="fila-busqueda">
+          <select id="selectEquipo"><option value="">Cargando equipos...</option></select>
+        </div>
+        <p class="ayuda">Los equipos están agrupados por Centro de Salud.</p>
+      </div>
+
+      <div class="panel-busqueda" id="panelQr">
+        <div id="reader"></div>
+        <button type="button" class="btn-control" id="btnCamara"><i class="fa-solid fa-camera"></i> Encender cámara</button>
+        <button type="button" class="btn-control btn-danger" id="btnApagar" style="display:none;"><i class="fa-solid fa-video-slash"></i> Apagar cámara</button>
+        <p class="ayuda">Apunta la cámara a la etiqueta QR pegada en el equipo.</p>
+      </div>
+
+      <!-- Ficha del equipo elegido -->
+      <div class="ficha" id="ficha" aria-live="polite">
+        <div class="aviso-ubicacion" id="avisoUbicacion">
+          <i class="fa-solid fa-triangle-exclamation"></i> Este equipo no tiene registrada su Clave CLUES o su Centro de Salud. Escríbelos aquí: se guardarán en el reporte y en la ficha del equipo.
+        </div>
+        <div class="ficha-grid">
+          <div class="ficha-celda"><small>Clave CLUES</small><b id="fClues">—</b><input id="fCluesInput" maxlength="11" placeholder="Ej. YNSSA000054" style="display:none;"></div>
+          <div class="ficha-celda"><small>Centro de Salud (C.S.)</small><b id="fCentro">—</b><input id="fCentroInput" list="listaCentros" placeholder="Ej. Buctzotz" style="display:none;"><datalist id="listaCentros"></datalist></div>
+          <div class="ficha-celda"><small>Serie del equipo</small><b id="fSerie">—</b></div>
+          <div class="ficha-celda"><small>Equipo</small><b id="fEquipo">—</b></div>
+          <div class="ficha-celda"><small>Código interno</small><b id="fCodigo">—</b></div>
+          <div class="ficha-celda"><small>Departamento (opcional)</small><input id="fDepartamento" placeholder="Ej. Consultorio"></div>
+        </div>
+        <div class="ficha-pie">
+          <span class="ayuda" id="fEstado"></span>
+          <button type="button" class="btn-volver" id="btnCambiarEquipo"><i class="fa-solid fa-rotate"></i> Cambiar equipo</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PASO 2: FALLA -->
+    <section class="paso">
+      <div class="paso-titulo"><span class="paso-num">2</span> ¿Qué falla presenta?</div>
+      <div class="fallas-grid" id="fallasGrid" role="radiogroup" aria-label="Falla del equipo"></div>
+      <p class="ayuda"><span class="prioridad prioridad--alta"><span class="prioridad__circulo"></span>P.A.</span> Prioridad alta &nbsp;·&nbsp;
+        <span class="prioridad prioridad--media"><span class="prioridad__circulo"></span>P.M.</span> Prioridad media &nbsp;·&nbsp;
+        <span class="prioridad prioridad--baja"><span class="prioridad__circulo"></span>P.B.</span> Prioridad baja</p>
+    </section>
+
+    <!-- PASO 3: COMENTARIOS -->
+    <section class="paso">
+      <div class="paso-titulo"><span class="paso-num">3</span> Comentarios <span style="font-weight:500; opacity:.65;">(opcional)</span></div>
+      <textarea id="comentarios" placeholder="Detalles que ayuden al técnico: desde cuándo falla, mensaje de error, etc."></textarea>
+    </section>
+
+    <div class="acciones-final">
+      <button type="button" class="btn-submit btn-enviar" id="btnEnviar"><i class="fa-solid fa-paper-plane"></i> Enviar reporte</button>
+    </div>
+  </main>
+
+  <footer>
+    Servicios de Salud de Yucatán &copy; 2026 | Jurisdicción Sanitaria No. 2
+  </footer>
+
+  <script type="module">
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    const firebaseConfig = {
+      apiKey: "AIzaSyD_y1EWlyWL054e1k8T3mkB8ROUoMD3tWs",
+      authDomain: "control-de-equipos-762c4.firebaseapp.com",
+      projectId: "control-de-equipos-762c4",
+      storageBucket: "control-de-equipos-762c4.firebasestorage.app",
+      messagingSenderId: "711982599026",
+      appId: "1:711982599026:web:ba92c737011b38f882abeb",
+      measurementId: "G-X1M2R00M55"
+    };
+    const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    import { getFirestore, collection, getDocs, addDoc, updateDoc, doc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getAuth } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { FALLAS, PRIORIDADES, circuloPrioridad, ubicacionDe, catalogoCentros, PATRON_CLUES, escaparHtml as esc } from "./catalogos.js";
+
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    const $ = (id) => document.getElementById(id);
+
+    let equipos = [];
+    let equipoSel = null;
+    let metodo = "SERIE";
+    let centros = {};
+
+    // ---------- Fallas (tarjetas con su prioridad) ----------
+    $("fallasGrid").innerHTML = FALLAS.map((f) => `
+      <label class="opcion-falla">
+        <input type="radio" name="falla" value="${f.id}">
+        <i class="icono fa-solid ${f.icono}" aria-hidden="true"></i>
+        <span><span class="nombre">${f.nombre}</span><br>${circuloPrioridad(f.prioridad)}</span>
+      </label>`).join("");
+
+    // ---------- Equipos (activos, sin bajas) ----------
+    async function cargarEquipos() {
+      try {
+        const snap = await getDocs(collection(db, "equipos"));
+        equipos = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .filter((e) => (e.estado || "").toUpperCase() !== "BAJA");
+        centros = catalogoCentros(equipos);
+
+        $("listaSeries").innerHTML = equipos.filter((e) => e.numeroSerie)
+          .map((e) => `<option value="${esc(e.numeroSerie)}">${esc([e.tipoEquipo, e.marca, e.modelo].filter(Boolean).join(" "))} · ${esc(ubicacionDe(e).centroSalud || "Sin C.S.")}</option>`).join("");
+        $("listaCentros").innerHTML = Object.keys(centros).sort().map((c) => `<option value="${esc(c)}">${esc(centros[c])}</option>`).join("");
+
+        const grupos = {};
+        equipos.forEach((e) => { const cs = ubicacionDe(e).centroSalud || "Sin Centro de Salud registrado"; (grupos[cs] = grupos[cs] || []).push(e); });
+        $("selectEquipo").innerHTML = '<option value="">Selecciona un equipo...</option>' +
+          Object.keys(grupos).sort().map((cs) => `<optgroup label="${esc(cs)}">` +
+            grupos[cs].sort((a, b) => (a.numeroSerie || "").localeCompare(b.numeroSerie || ""))
+              .map((e) => `<option value="${e.id}">${esc(e.numeroSerie || "S/N")} · ${esc([e.tipoEquipo, e.marca, e.modelo].filter(Boolean).join(" "))} · ${esc(e.codigoInterno || "")}</option>`).join("") +
+            "</optgroup>").join("");
+      } catch (error) {
+        console.error("Error cargando equipos:", error);
+        Swal.fire("Error", "No se pudo cargar la lista de equipos.", "error");
+      }
+    }
+
+    // ---------- Pestañas ----------
+    document.querySelectorAll(".pestana").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll(".pestana").forEach((x) => x.classList.toggle("activa", x === b));
+      document.querySelectorAll(".panel-busqueda").forEach((p) => p.classList.toggle("activo", p.id === b.dataset.panel));
+      metodo = { panelSerie: "SERIE", panelLista: "LISTA", panelQr: "QR" }[b.dataset.panel];
+      if (b.dataset.panel !== "panelQr") apagarCamara();
+    }));
+
+    // ---------- Selección del equipo ----------
+    function mostrarEquipo(eq) {
+      equipoSel = eq;
+      const u = ubicacionDe(eq);
+      const faltaUbicacion = !u.clues || !u.centroSalud;
+      $("fClues").textContent = u.clues || "—";
+      $("fCentro").textContent = u.centroSalud || "—";
+      $("fCluesInput").style.display = u.clues ? "none" : "block";
+      $("fCentroInput").style.display = u.centroSalud ? "none" : "block";
+      $("fCluesInput").value = ""; $("fCentroInput").value = "";
+      $("avisoUbicacion").classList.toggle("visible", faltaUbicacion);
+      $("fSerie").textContent = eq.numeroSerie || "S/N";
+      $("fEquipo").textContent = [eq.tipoEquipo, eq.marca, eq.modelo].filter(Boolean).join(" ") || "—";
+      $("fCodigo").textContent = eq.codigoInterno || "—";
+      $("fDepartamento").value = u.area || "";
+      $("fEstado").textContent = `Estado actual del equipo: ${eq.estado || "—"}`;
+      $("ficha").classList.add("visible");
+      $("ficha").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function buscarPorSerie() {
+      const serie = $("inputSerie").value.trim().toUpperCase();
+      if (!serie) return;
+      const eq = equipos.find((e) => (e.numeroSerie || "").trim().toUpperCase() === serie);
+      if (eq) mostrarEquipo(eq);
+      else Swal.fire("No encontrado", `No hay ningún equipo activo con el número de serie "${serie}".`, "warning");
+    }
+    $("btnBuscarSerie").addEventListener("click", buscarPorSerie);
+    $("inputSerie").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); buscarPorSerie(); } });
+    $("inputSerie").addEventListener("change", buscarPorSerie);
+    $("selectEquipo").addEventListener("change", (e) => {
+      const eq = equipos.find((x) => x.id === e.target.value);
+      if (eq) mostrarEquipo(eq);
+    });
+    $("btnCambiarEquipo").addEventListener("click", () => {
+      equipoSel = null;
+      $("ficha").classList.remove("visible");
+      $("inputSerie").value = ""; $("selectEquipo").value = "";
+      document.querySelector(".pestana.activa").focus();
+    });
+    $("fCluesInput").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase(); });
+    $("fCentroInput").addEventListener("change", (e) => {
+      const c = centros[e.target.value.trim()];
+      if (c && !$("fCluesInput").value) $("fCluesInput").value = c;
+    });
+
+    // ---------- Escáner QR ----------
+    let lector = null;
+    async function encenderCamara() {
+      try {
+        lector = lector || new Html5Qrcode("reader");
+        await lector.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 240, height: 240 } }, (texto) => {
+          const t = texto.trim();
+          const eq = equipos.find((e) => e.codigoQr === t || e.codigoInterno === t || `QR-${e.codigoInterno}` === t);
+          apagarCamara();
+          if (eq) mostrarEquipo(eq);
+          else Swal.fire("Código no registrado", `El código "${t}" no corresponde a ningún equipo activo.`, "warning");
+        });
+        $("btnCamara").style.display = "none"; $("btnApagar").style.display = "inline-flex";
+      } catch (e) {
+        Swal.fire("Cámara no disponible", "No se pudo encender la cámara. Usa el número de serie o la lista de equipos.", "error");
+      }
+    }
+    async function apagarCamara() {
+      if (lector && lector.isScanning) { try { await lector.stop(); } catch {} }
+      $("btnCamara").style.display = "inline-flex"; $("btnApagar").style.display = "none";
+    }
+    $("btnCamara").addEventListener("click", encenderCamara);
+    $("btnApagar").addEventListener("click", apagarCamara);
+
+    // ---------- Enviar ----------
+    $("btnEnviar").addEventListener("click", async () => {
+      const fallaId = document.querySelector('input[name="falla"]:checked')?.value;
+      if (!equipoSel) return Swal.fire("Falta el equipo", "Selecciona el equipo que presenta la falla.", "warning");
+      if (!fallaId) return Swal.fire("Falta la falla", "Elige qué falla presenta el equipo.", "warning");
+
+      const f = FALLAS.find((x) => x.id === fallaId);
+      const u = ubicacionDe(equipoSel);
+      const clues = (u.clues || $("fCluesInput").value.trim()).toUpperCase();
+      const centroSalud = u.centroSalud || $("fCentroInput").value.trim();
+      if (!centroSalud) return Swal.fire("Falta el Centro de Salud", "Escribe el Centro de Salud donde está el equipo.", "warning");
+      if (!PATRON_CLUES.test(clues)) return Swal.fire("Clave CLUES no válida", "Debe tener 5 letras y 6 números, por ejemplo YNSSA000054.", "warning");
+
+      // ¿Ya hay un reporte pendiente igual?
+      try {
+        const previos = await getDocs(query(collection(db, "reportes_fallas"), where("equipoId", "==", equipoSel.id), where("estado", "==", "PENDIENTE")));
+        const igual = previos.docs.find((d) => d.data().fallaId === fallaId);
+        if (igual) {
+          const r = await Swal.fire({
+            title: "Ya está reportado",
+            text: `Este equipo ya tiene un reporte pendiente por "${f.nombre}". ¿Enviar otro de todos modos?`,
+            icon: "info", showCancelButton: true, confirmButtonText: "Enviar de todos modos", cancelButtonText: "No enviar"
+          });
+          if (!r.isConfirmed) return;
+        }
+      } catch (e) { /* si no se puede revisar, se envía */ }
+
+      Swal.fire({ title: "Enviando reporte...", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      try {
+        const usuario = auth.currentUser;
+        const reporte = {
+          equipoId: equipoSel.id,
+          codigoInterno: equipoSel.codigoInterno || "",
+          numeroSerie: equipoSel.numeroSerie || "",
+          equipo: [equipoSel.tipoEquipo, equipoSel.marca, equipoSel.modelo].filter(Boolean).join(" "),
+          clues,
+          centroSalud,
+          departamento: $("fDepartamento").value.trim(),
+          fallaId: f.id,
+          falla: f.nombre,
+          fallaCorta: f.corta,
+          prioridad: f.prioridad,
+          comentarios: $("comentarios").value.trim(),
+          estado: "PENDIENTE",
+          metodo,
+          fecha: serverTimestamp(),
+          reportadoPor: {
+            uid: usuario?.uid || "",
+            email: (usuario?.email || "").toLowerCase(),
+            nombre: window.usuarioActual?.nombre || usuario?.email || ""
+          }
+        };
+        await addDoc(collection(db, "reportes_fallas"), reporte);
+
+        // Si el equipo no tenía CLUES o C.S., se completan en su ficha
+        if (!u.clues || !u.centroSalud) {
+          await updateDoc(doc(db, "equipos", equipoSel.id), {
+            "ubicacionRef.clues": clues, "ubicacionRef.centroSalud": centroSalud
+          }).catch(() => {});
+        }
+        window.registrarActividad?.("REPORTE_FALLA", `Reportó "${f.nombre}" (${PRIORIDADES[f.prioridad].corta}) del equipo ${reporte.numeroSerie || reporte.codigoInterno} · C.S. ${centroSalud}`);
+
+        const r = await Swal.fire({
+          title: "¡Reporte enviado!",
+          html: `La falla <b>${esc(f.nombre)}</b> quedó registrada con ${circuloPrioridad(f.prioridad)} y ya aparece en la bandeja de reportes.`,
+          icon: "success", showCancelButton: true, confirmButtonText: "Reportar otra falla", cancelButtonText: "Ver bandeja"
+        });
+        if (r.isConfirmed) {
+          $("btnCambiarEquipo").click();
+          document.querySelectorAll('input[name="falla"]').forEach((x) => x.checked = false);
+          $("comentarios").value = "";
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else if (r.dismiss === Swal.DismissReason.cancel) {
+          window.location.href = "fallas.html";
+        }
+      } catch (error) {
+        console.error("Error al guardar el reporte:", error);
+        Swal.fire("Error", "No se pudo enviar el reporte. Revisa tu conexión o las reglas de Firestore.", "error");
+      }
+    });
+
+    cargarEquipos();
+  </script>
+</body>
+</html>

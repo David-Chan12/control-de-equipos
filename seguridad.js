@@ -78,7 +78,8 @@ const PAGINAS = {
   "alta.html": "Registro de equipos", "escaner.html": "Escáner QR",
   "inventario.html": "Inventario y ubicación", "mantenimientos.html": "Mantenimiento y servicios",
   "bajas.html": "Bajas de equipos", "reportes_equipos.html": "Reportes de equipos",
-  "reportes_accesos.html": "Auditoría de accesos", "gestion_usuarios.html": "Bitácora de cuentas"
+  "reportes_accesos.html": "Auditoría de accesos", "gestion_usuarios.html": "Bitácora de cuentas",
+  "fallas.html": "Bandeja de reportes de fallas", "reportar_falla.html": "Reporte de falla"
 };
 const archivoActual = (location.pathname.split("/").pop() || "").toLowerCase();
 export const usuarioActual = { uid: "", email: "", nombre: "" };

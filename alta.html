@@ -274,8 +274,8 @@
   <!-- 🌓 Aplica el modo de color guardado antes de pintar (evita parpadeo) -->
   <script>try{document.documentElement.dataset.tema=localStorage.getItem("js2_tema")||"oscuro"}catch(e){document.documentElement.dataset.tema="oscuro"}</script>
   <!-- 📐 Tema "plano técnico" (colores, botones, tablas, hojas y cajetín) -->
-  <link rel="stylesheet" href="plano.css?v=6">
-  <script src="plano.js?v=7" defer></script>
+  <link rel="stylesheet" href="plano.css?v=8">
+  <script src="plano.js?v=8" defer></script>
   <!-- 🔒 Guardia de sesión: solo correos autorizados (acceso completo), bitácora y cierre por inactividad -->
   <style id="guardia-sesion">body{visibility:hidden}</style>
   <script type="module">
@@ -398,9 +398,22 @@
       <!-- Ubicación y Referencias -->
       <div class="seccion-titulo"><i class="fa-solid fa-location-dot"></i> Ubicación Institucional</div>
 
+      <div class="form-group">
+        <label for="centroSalud">Centro de Salud (C.S.)</label>
+        <input type="text" id="centroSalud" list="listaCentros" placeholder="Ej. Buctzotz" required autocomplete="off">
+        <datalist id="listaCentros"></datalist>
+      </div>
+
+      <div class="form-group">
+        <label for="clues">Clave CLUES</label>
+        <input type="text" id="clues" placeholder="Ej. YNSSA000054" required maxlength="11"
+               pattern="[A-Za-z]{5}[0-9]{6}" title="5 letras y 6 números, por ejemplo YNSSA000054"
+               style="text-transform: uppercase;">
+      </div>
+
       <div class="form-group full-width">
-        <label for="area">Área / Departamento Asignado</label>
-        <input type="text" id="area" placeholder="Ej. Sistemas e Informática" required>
+        <label for="area">Área / Departamento <span style="opacity:.65; text-transform:none; letter-spacing:0;">(opcional)</span></label>
+        <input type="text" id="area" placeholder="Ej. Consultorio, Farmacia, Dirección...">
       </div>
 
       <!-- Observaciones -->
@@ -424,7 +437,8 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-    import { getFirestore, collection, addDoc, doc, getDoc, Timestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, doc, getDoc, getDocs, Timestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { catalogoCentros, PATRON_CLUES } from "./catalogos.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD_y1EWlyWL054e1k8T3mkB8ROUoMD3tWs",
@@ -439,6 +453,20 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+
+    // Centros de Salud ya registrados: se sugieren al escribir y llenan su CLUES solos
+    let centrosConocidos = {};
+    getDocs(collection(db, "equipos")).then((snap) => {
+      centrosConocidos = catalogoCentros(snap.docs.map((d) => d.data()));
+      document.getElementById("listaCentros").innerHTML = Object.keys(centrosConocidos).sort()
+        .map((c) => `<option value="${c}">${centrosConocidos[c] || ""}</option>`).join("");
+    }).catch(() => {});
+    document.getElementById("centroSalud").addEventListener("change", (e) => {
+      const clues = centrosConocidos[e.target.value.trim()];
+      const campo = document.getElementById("clues");
+      if (clues && !campo.value) campo.value = clues;
+    });
+    document.getElementById("clues").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase(); });
 
     let nombreResponsable = "Administrador";
 
@@ -485,6 +513,12 @@
         const marca = getVal("marca");
         const modelo = getVal("modelo");
         const area = getVal("area");
+        const centroSalud = getVal("centroSalud").trim();
+        const clues = getVal("clues").trim().toUpperCase();
+        if (!PATRON_CLUES.test(clues)) {
+          Swal.fire("Clave CLUES no válida", "Debe tener 5 letras y 6 números, por ejemplo YNSSA000054.", "warning");
+          return;
+        }
 
         const nuevoEquipo = {
           activo: true,
@@ -506,9 +540,9 @@
           fechaAlta: Timestamp.now(),
           fechaFinGarantia: fGar ? Timestamp.fromDate(new Date(fGar + "T00:00:00")) : null,
           ubicacionRef: {
-            area: area,
-            idSede: "",
-            idUbicacion: ""
+            clues: clues,
+            centroSalud: centroSalud,
+            area: area            // opcional
           },
           observaciones: getVal("observaciones")
         };
@@ -519,7 +553,7 @@
           fecha: Timestamp.now(),
           tipo: "ALTA",
           codigoInterno: codigoInterno,
-          detalle: `Alta de ${tipoEquipo} ${marca} ${modelo} en área ${area}`,
+          detalle: `Alta de ${tipoEquipo} ${marca} ${modelo} en C.S. ${centroSalud} (${clues})${area ? " · " + area : ""}`,
           usuario: nombreResponsable
         });
         window.registrarActividad?.("ALTA", `Alta del equipo ${codigoInterno} (${tipoEquipo} ${marca} ${modelo})`);

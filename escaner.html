@@ -235,8 +235,8 @@
   <!-- 🌓 Aplica el modo de color guardado antes de pintar (evita parpadeo) -->
   <script>try{document.documentElement.dataset.tema=localStorage.getItem("js2_tema")||"oscuro"}catch(e){document.documentElement.dataset.tema="oscuro"}</script>
   <!-- 📐 Tema "plano técnico" (colores, botones, tablas, hojas y cajetín) -->
-  <link rel="stylesheet" href="plano.css?v=6">
-  <script src="plano.js?v=7" defer></script>
+  <link rel="stylesheet" href="plano.css?v=8">
+  <script src="plano.js?v=8" defer></script>
   <!-- 🔒 Guardia de sesión: solo correos autorizados (acceso completo), bitácora y cierre por inactividad -->
   <style id="guardia-sesion">body{visibility:hidden}</style>
   <script type="module">
@@ -293,6 +293,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
     import { getFirestore, collection, getDocs, query, where, doc, getDoc, updateDoc, addDoc, Timestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { ubicacionDe } from "./catalogos.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD_y1EWlyWL054e1k8T3mkB8ROUoMD3tWs",
@@ -426,13 +427,11 @@
             <p><strong>Número de Serie:</strong> <input id="editSerie" class="swal2-input" style="margin:2px 0 10px 0; width:100%; font-size:0.9rem;" value="${eq.numeroSerie || ''}" ${attrSoloLectura}></p>
             
             <hr style="margin: 15px 0; border:0; border-top:1px solid #ddd;">
-            <h4 style="margin-bottom:8px; color:#8A1538;">Especificaciones</h4>
-            <p><strong>Procesador:</strong> <input id="editProc" class="swal2-input" style="margin:2px 0 10px 0; width:100%; font-size:0.9rem;" value="${eq.especificaciones?.procesador || ''}" ${attrSoloLectura}></p>
-            <p><strong>RAM (GB):</strong> <input type="number" id="editRam" class="swal2-input" style="margin:2px 0 10px 0; width:100%; font-size:0.9rem;" value="${eq.especificaciones?.ramGb || 0}" ${attrSoloLectura}></p>
-            <p><strong>Almacenamiento (GB):</strong> <input type="number" id="editAlm" class="swal2-input" style="margin:2px 0 10px 0; width:100%; font-size:0.9rem;" value="${eq.especificaciones?.almacenamientoGb || 0}" ${attrSoloLectura}></p>
-            <p><strong>Tipo Almacenamiento:</strong> <input id="editTipoAlm" class="swal2-input" style="margin:2px 0 10px 0; width:100%; font-size:0.9rem;" value="${eq.especificaciones?.tipoAlmacenamiento || ''}" ${attrSoloLectura}></p>
-            <p><strong>Sistema Operativo:</strong> <input id="editSo" class="swal2-input" style="margin:2px 0 10px 0; width:100%; font-size:0.9rem;" value="${eq.especificaciones?.sistemaOperativo || ''}" ${attrSoloLectura}></p>
-            
+            <h4 style="margin-bottom:8px; color:#8A1538;">Ubicación institucional</h4>
+            <p><strong>Centro de Salud (C.S.):</strong> <input id="editCentroSalud" class="swal2-input" style="margin:2px 0 10px 0; width:100%; font-size:0.9rem;" value="${ubicacionDe(eq).centroSalud}" placeholder="Ej. Buctzotz" ${attrSoloLectura}></p>
+            <p><strong>Clave CLUES:</strong> <input id="editClues" class="swal2-input" style="margin:2px 0 10px 0; width:100%; font-size:0.9rem;" value="${ubicacionDe(eq).clues}" placeholder="Ej. YNSSA000054" maxlength="11" oninput="this.value=this.value.toUpperCase()" ${attrSoloLectura}></p>
+            <p><strong>Área / Departamento (opcional):</strong> <input id="editArea" class="swal2-input" style="margin:2px 0 10px 0; width:100%; font-size:0.9rem;" value="${ubicacionDe(eq).area}" placeholder="Ej. Consultorio" ${attrSoloLectura}></p>
+
             <hr style="margin: 15px 0; border:0; border-top:1px solid #ddd;">
             <p><strong>Estado:</strong> 
               <select id="editEstado" class="swal2-input" style="margin:2px 0 10px 0; width:100%; font-size:0.9rem;" ${attrSoloLectura}>
@@ -492,9 +491,9 @@
             },
             estado: getVal("editEstado"),
             ubicacionRef: {
-              area: getVal("editArea"),
-              idSede: "",
-              idUbicacion: ""
+              clues: getVal("editClues").trim().toUpperCase(),
+              centroSalud: getVal("editCentroSalud").trim(),
+              area: getVal("editArea").trim()   // opcional
             },
             observaciones: getVal("editObs")
           };

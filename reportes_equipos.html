@@ -232,7 +232,7 @@
     /* KPI Y GRÁFICAS */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       gap: 20px;
       margin-bottom: 28px;
     }
@@ -374,8 +374,8 @@
   <!-- 🌓 Aplica el modo de color guardado antes de pintar (evita parpadeo) -->
   <script>try{document.documentElement.dataset.tema=localStorage.getItem("js2_tema")||"oscuro"}catch(e){document.documentElement.dataset.tema="oscuro"}</script>
   <!-- 📐 Tema "plano técnico" (colores, botones, tablas, hojas y cajetín) -->
-  <link rel="stylesheet" href="plano.css?v=6">
-  <script src="plano.js?v=7" defer></script>
+  <link rel="stylesheet" href="plano.css?v=8">
+  <script src="plano.js?v=8" defer></script>
   <!-- 🔒 Guardia de sesión: solo correos autorizados (acceso completo), bitácora y cierre por inactividad -->
   <style id="guardia-sesion">body{visibility:hidden}</style>
   <script type="module">
@@ -467,8 +467,17 @@
           <div class="pill-option" data-campo="fechaGarantia" onclick="gestionarPill(event)" ondblclick="apagarPill(event)">
             <i class="fa-solid fa-check"></i> Fecha Fin Garantía
           </div>
+          <div class="pill-option" data-campo="centroSalud" onclick="gestionarPill(event)" ondblclick="apagarPill(event)">
+            <i class="fa-solid fa-check"></i> Centro de Salud (C.S.)
+          </div>
+          <div class="pill-option" data-campo="clues" onclick="gestionarPill(event)" ondblclick="apagarPill(event)">
+            <i class="fa-solid fa-check"></i> Clave CLUES
+          </div>
           <div class="pill-option" data-campo="area" onclick="gestionarPill(event)" ondblclick="apagarPill(event)">
-            <i class="fa-solid fa-check"></i> Área (Ubicación)
+            <i class="fa-solid fa-check"></i> Área / Departamento
+          </div>
+          <div class="pill-option" data-campo="prioridad" onclick="gestionarPill(event)" ondblclick="apagarPill(event)">
+            <i class="fa-solid fa-check"></i> Prioridad de falla
           </div>
         </div>
 
@@ -498,9 +507,27 @@
             <label>Fecha Fin Garantía:</label>
             <input type="date" id="val-fechaGarantia" onchange="aplicarFiltros()">
           </div>
+          <div class="dynamic-field" id="field-centroSalud">
+            <label>Filtrar por Centro de Salud:</label>
+            <input type="text" id="val-centroSalud" list="listaCentrosReporte" placeholder="Ej. Buctzotz" onkeyup="aplicarFiltros()" onchange="aplicarFiltros()">
+            <datalist id="listaCentrosReporte"></datalist>
+          </div>
+          <div class="dynamic-field" id="field-clues">
+            <label>Filtrar por Clave CLUES:</label>
+            <input type="text" id="val-clues" placeholder="Ej. YNSSA000054" onkeyup="aplicarFiltros()">
+          </div>
           <div class="dynamic-field" id="field-area">
-            <label>Filtrar por Área:</label>
-            <input type="text" id="val-area" placeholder="Ej. Informatica..." onkeyup="aplicarFiltros()">
+            <label>Filtrar por Área / Departamento:</label>
+            <input type="text" id="val-area" placeholder="Ej. Consultorio..." onkeyup="aplicarFiltros()">
+          </div>
+          <div class="dynamic-field" id="field-prioridad">
+            <label>Prioridad de la falla:</label>
+            <select id="val-prioridad" onchange="aplicarFiltros()">
+              <option value="">Todas</option>
+              <option value="alta">● Alta (P.A.)</option>
+              <option value="media">● Media (P.M.)</option>
+              <option value="baja">● Baja (P.B.)</option>
+            </select>
           </div>
         </div>
       </div>
@@ -540,6 +567,15 @@
 
       <div class="kpi-card">
         <div class="kpi-info">
+          <h3>Reportes de Fallas</h3>
+          <div class="number" id="kpiFallas">0</div>
+        </div>
+        <div class="kpi-icon" style="background: #fee2e2; color: #b91c1c;">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-info">
           <h3>Bajas Registradas</h3>
           <div class="number" id="kpiBajas">0</div>
         </div>
@@ -566,6 +602,35 @@
       </div>
     </div>
 
+    <!-- FALLAS REPORTADAS (colección reportes_fallas) -->
+    <div class="charts-grid">
+      <div class="card-panel">
+        <h2><i class="fa-solid fa-triangle-exclamation"></i> Fallas más Reportadas</h2>
+        <div style="height: 300px;">
+          <canvas id="chartFallas"></canvas>
+        </div>
+      </div>
+      <div class="card-panel">
+        <h2><i class="fa-solid fa-hospital"></i> Centros de Salud con más Reportes</h2>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Centro de Salud</th>
+                <th>Clave CLUES</th>
+                <th>Reportes</th>
+                <th>Pendientes</th>
+                <th>● Alta</th>
+              </tr>
+            </thead>
+            <tbody id="tablaCentros">
+              <tr><td colspan="5" style="text-align:center;">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- BITÁCORA DETALLADA -->
     <div class="card-panel">
       <div class="table-header">
@@ -579,12 +644,13 @@
               <th>Fecha y Hora</th>
               <th>Tipo Movimiento</th>
               <th>Código Equipo</th>
+              <th>Centro de Salud</th>
               <th>Detalle / Operación</th>
               <th>Responsable</th>
             </tr>
           </thead>
           <tbody id="tablaBitacora">
-            <tr><td colspan="5" style="text-align:center;">Cargando registros...</td></tr>
+            <tr><td colspan="6" style="text-align:center;">Cargando registros...</td></tr>
           </tbody>
         </table>
       </div>
@@ -598,6 +664,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { FALLAS, PRIORIDADES, ubicacionDe, catalogoCentros, escaparHtml as esc } from "./catalogos.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyD_y1EWlyWL054e1k8T3mkB8ROUoMD3tWs",
@@ -616,6 +683,7 @@
     let equiposCatalogo = {}; // Almacena los datos completos de los equipos para cruzar con sus detalles
     let chartDonaInstancia = null;
     let chartBarraInstancia = null;
+    let chartFallasInstancia = null;
 
     async function cargarDatosDashboard() {
       try {
@@ -641,13 +709,14 @@
         const snapMant = await getDocs(collection(db, "mantenimientos"));
         snapMant.forEach(doc => {
           const m = doc.data();
-          const f = m.fecha?.toDate ? m.fecha.toDate() : new Date();
+          const fBase = m.fechaServicio || m.fecha;
+          const f = fBase?.toDate ? fBase.toDate() : new Date();
           const cod = m.codigoInterno || m.equipoId || "Equipo";
           movimientosGlobales.push({
             fecha: f,
             tipo: "MANTENIMIENTO",
             codigo: cod,
-            detalle: `${m.tipoMantenimiento || 'Servicio'}: ${m.descripcion || 'Mantenimiento registrado'}`,
+            detalle: `${m.tipoServicio || m.tipoMantenimiento || 'Servicio'}${m.falla ? ' (reporte: ' + m.falla + ')' : ''}: ${m.descripcion || 'Mantenimiento registrado'}`,
             usuario: m.tecnico || m.usuario || "Soporte TI",
             equipoData: equiposCatalogo[cod] || {}
           });
@@ -667,6 +736,30 @@
             equipoData: equiposCatalogo[cod] || {}
           });
         });
+
+        // Reportes de fallas (nueva colección)
+        try {
+          const snapRep = await getDocs(collection(db, "reportes_fallas"));
+          snapRep.forEach(doc => {
+            const r = doc.data();
+            const f = r.fecha?.toDate ? r.fecha.toDate() : new Date();
+            const cod = r.codigoInterno || "S/C";
+            movimientosGlobales.push({
+              fecha: f,
+              tipo: "REPORTE_FALLA",
+              codigo: cod,
+              detalle: `${r.falla} (${PRIORIDADES[r.prioridad]?.corta || ""}) · Serie ${r.numeroSerie || "S/N"} · ${r.estado === "PENDIENTE" ? "Pendiente" : r.estado === "ATENDIDO" ? "Atendido" : "Cerrado"}`,
+              usuario: r.reportadoPor?.nombre || r.reportadoPor?.email || "—",
+              equipoData: equiposCatalogo[cod] || {},
+              reporte: r
+            });
+          });
+        } catch (e) { console.warn("No se pudieron leer los reportes de fallas:", e); }
+
+        // Sugerencias de Centros de Salud para el filtro
+        const centros = catalogoCentros(Object.values(equiposCatalogo));
+        document.getElementById("listaCentrosReporte").innerHTML =
+          Object.keys(centros).sort().map(c => `<option value="${esc(c)}">${esc(centros[c])}</option>`).join("");
 
         movimientosGlobales.sort((a, b) => b.fecha - a.fecha);
         aplicarFiltros();
@@ -731,14 +824,41 @@
       cambiarModoFiltro();
     };
 
-    window.aplicarFiltros = function() {
+    // Ubicación de un movimiento: la del reporte (si es un reporte de falla) o la del equipo
+    function ubicacionMov(m) {
+      const u = ubicacionDe(m.equipoData || {});
+      return {
+        centroSalud: m.reporte?.centroSalud || u.centroSalud,
+        clues: m.reporte?.clues || u.clues,
+        area: m.reporte?.departamento || u.area
+      };
+    }
+
+    function valorDe(campo, m) {
+      const eq = m.equipoData || {};
+      const u = ubicacionMov(m);
+      if (campo === "tipoEquipo") return (eq.tipoEquipo || "").toLowerCase();
+      if (campo === "marca") return (eq.marca || "").toLowerCase();
+      if (campo === "modelo") return (eq.modelo || "").toLowerCase();
+      if (campo === "centroSalud") return (u.centroSalud || "").toLowerCase();
+      if (campo === "clues") return (u.clues || "").toLowerCase();
+      if (campo === "area") return (u.area || "").toLowerCase();
+      if (campo === "prioridad") return (m.reporte?.prioridad || "").toLowerCase();
+      if (campo === "fechaAdquisicion" || campo === "fechaAlta" || campo === "fechaGarantia") {
+        const campoReal = campo === "fechaGarantia" ? "fechaFinGarantia" : campo;
+        const f = eq[campoReal]?.toDate ? eq[campoReal].toDate() : null;
+        return f ? f.toISOString().slice(0, 10) : "";
+      }
+      return "";
+    }
+
+    // Mismos criterios para la pantalla y para el CSV
+    function filtrarMovimientos() {
       const modo = document.getElementById("tipoFiltroFecha").value;
       const mesStr = document.getElementById("inputMes").value;
       const fInicio = document.getElementById("fechaInicio").value ? new Date(document.getElementById("fechaInicio").value + "T00:00:00") : null;
       const fFin = document.getElementById("fechaFin").value ? new Date(document.getElementById("fechaFin").value + "T23:59:59") : null;
 
-      // Obtener valores de los filtros dinámicos activos
-      const activoTipo = document.getElementById("pill-tipoEquipo")?.classList.contains("active"); // o validación genérica
       const filtrosActivos = {};
       document.querySelectorAll(".pill-option.active").forEach(pill => {
         const campo = pill.getAttribute("data-campo");
@@ -746,7 +866,7 @@
         if (val) filtrosActivos[campo] = val;
       });
 
-      const filtrados = movimientosGlobales.filter(m => {
+      return movimientosGlobales.filter(m => {
         // 1. Fechas
         if (modo === "MES" && mesStr) {
           const [anho, mes] = mesStr.split("-");
@@ -755,34 +875,28 @@
           if (fInicio && m.fecha < fInicio) return false;
           if (fFin && m.fecha > fFin) return false;
         }
-
         // 2. Filtros de detalle dinámicos seleccionados
-        const eq = m.equipoData || {};
         for (const [campo, criterio] of Object.entries(filtrosActivos)) {
-          let valorReal = "";
-          if (campo === "tipoEquipo") valorReal = (eq.tipoEquipo || "").toLowerCase();
-          else if (campo === "marca") valorReal = (eq.marca || "").toLowerCase();
-          else if (campo === "modelo") valorReal = (eq.modelo || "").toLowerCase();
-          else if (campo === "area") valorReal = (eq.ubicacionRef?.area || eq.area || "").toLowerCase();
-          else if (campo === "fechaAdquisicion" || campo === "fechaAlta" || campo === "fechaGarantia") {
-            valorReal = eq[campo] || "";
-          }
-
-          if (!valorReal.includes(criterio)) return false;
+          const valorReal = valorDe(campo, m);
+          if (campo === "prioridad" ? valorReal !== criterio : !valorReal.includes(criterio)) return false;
         }
-
         return true;
       });
+    }
 
+    window.aplicarFiltros = function() {
+      const filtrados = filtrarMovimientos();
       actualizarKPIsYGraficas(filtrados);
       renderizarTabla(filtrados);
+      pintarFallas(filtrados.filter(m => m.tipo === "REPORTE_FALLA"));
     };
 
     function actualizarKPIsYGraficas(lista) {
-      let altas = 0, mant = 0, bajas = 0;
-      let tiposConteo = { ALTA: 0, CAMBIO: 0, MANTENIMIENTO: 0, BAJA: 0 };
+      let altas = 0, mant = 0, bajas = 0, fallas = 0;
+      let tiposConteo = { ALTA: 0, CAMBIO: 0, MANTENIMIENTO: 0, BAJA: 0, REPORTE_FALLA: 0 };
 
       lista.forEach(item => {
+        if (item.tipo === "REPORTE_FALLA") fallas++;
         if (item.tipo === "ALTA") altas++;
         else if (item.tipo === "MANTENIMIENTO") mant++;
         else if (item.tipo === "BAJA") bajas++;
@@ -794,16 +908,17 @@
       document.getElementById("kpiAltas").innerText = altas;
       document.getElementById("kpiMantenimiento").innerText = mant;
       document.getElementById("kpiBajas").innerText = bajas;
+      document.getElementById("kpiFallas").innerText = fallas;
 
       const ctxDona = document.getElementById('chartEstados').getContext('2d');
       if (chartDonaInstancia) chartDonaInstancia.destroy();
       chartDonaInstancia = new Chart(ctxDona, {
         type: 'doughnut',
         data: {
-          labels: ['Altas', 'Modificaciones', 'Mantenimientos', 'Bajas'],
+          labels: ['Altas', 'Modificaciones', 'Mantenimientos', 'Bajas', 'Reportes de falla'],
           datasets: [{
-            data: [tiposConteo.ALTA, tiposConteo.CAMBIO, tiposConteo.MANTENIMIENTO, tiposConteo.BAJA],
-            backgroundColor: ['#16a34a', '#C59B49', '#2563eb', '#8A1538'],
+            data: [tiposConteo.ALTA, tiposConteo.CAMBIO, tiposConteo.MANTENIMIENTO, tiposConteo.BAJA, tiposConteo.REPORTE_FALLA],
+            backgroundColor: ['#16a34a', '#C59B49', '#2563eb', '#8A1538', '#e5484d'],
             borderWidth: 2,
             borderColor: '#ffffff'
           }]
@@ -816,11 +931,11 @@
       chartBarraInstancia = new Chart(ctxBarra, {
         type: 'bar',
         data: {
-          labels: ['Altas', 'Modificaciones', 'Mantenimientos', 'Bajas'],
+          labels: ['Altas', 'Modificaciones', 'Mantenimientos', 'Bajas', 'Reportes de falla'],
           datasets: [{
             label: 'Operaciones',
-            data: [tiposConteo.ALTA, tiposConteo.CAMBIO, tiposConteo.MANTENIMIENTO, tiposConteo.BAJA],
-            backgroundColor: ['#16a34a', '#C59B49', '#2563eb', '#8A1538'],
+            data: [tiposConteo.ALTA, tiposConteo.CAMBIO, tiposConteo.MANTENIMIENTO, tiposConteo.BAJA, tiposConteo.REPORTE_FALLA],
+            backgroundColor: ['#16a34a', '#C59B49', '#2563eb', '#8A1538', '#e5484d'],
             borderRadius: 8
           }]
         },
@@ -828,10 +943,43 @@
       });
     }
 
+    // Fallas más reportadas y Centros de Salud con más reportes
+    const COLOR_PRIORIDAD = { ALTA: '#e5484d', MEDIA: '#f5c518', BAJA: '#2fbf71' };
+    function pintarFallas(reportes) {
+      const conteo = FALLAS.map(f => ({ f, n: reportes.filter(m => m.reporte?.fallaId === f.id).length }))
+        .filter(x => x.n > 0).sort((a, b) => b.n - a.n);
+      const ctx = document.getElementById('chartFallas').getContext('2d');
+      if (chartFallasInstancia) chartFallasInstancia.destroy();
+      chartFallasInstancia = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: conteo.length ? conteo.map(x => x.f.corta) : ['Sin reportes en el periodo'],
+          datasets: [{ label: 'Reportes', data: conteo.length ? conteo.map(x => x.n) : [0],
+            backgroundColor: conteo.map(x => COLOR_PRIORIDAD[x.f.prioridad]), borderRadius: 4 }]
+        },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+
+      const centros = {};
+      reportes.forEach(m => {
+        const u = ubicacionMov(m);
+        const k = u.centroSalud || "Sin C.S.";
+        const c = centros[k] || (centros[k] = { clues: u.clues, total: 0, pend: 0, alta: 0 });
+        c.total++;
+        if (m.reporte?.estado === "PENDIENTE") c.pend++;
+        if (m.reporte?.prioridad === "ALTA") c.alta++;
+      });
+      const filas = Object.entries(centros).sort((a, b) => b[1].total - a[1].total).slice(0, 10);
+      document.getElementById("tablaCentros").innerHTML = filas.length ? filas.map(([cs, c]) => `
+        <tr><td><strong>${esc(cs)}</strong></td><td>${esc(c.clues || "—")}</td><td>${c.total}</td><td>${c.pend}</td><td>${c.alta}</td></tr>`).join("")
+        : `<tr><td colspan="5" style="text-align:center;">No hay reportes de fallas en este periodo.</td></tr>`;
+    }
+
     function renderizarTabla(lista) {
       const tbody = document.getElementById("tablaBitacora");
       if (lista.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No se encontraron registros para los filtros seleccionados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">No se encontraron registros para los filtros seleccionados.</td></tr>`;
         return;
       }
 
@@ -840,6 +988,8 @@
         if (item.tipo === "ALTA") badgeClass = "badge-alta";
         else if (item.tipo === "BAJA") badgeClass = "badge-baja";
         else if (item.tipo === "MANTENIMIENTO") badgeClass = "badge-mant";
+        else if (item.tipo === "REPORTE_FALLA") badgeClass = "badge-baja";
+        const u = ubicacionMov(item);
 
         const fechaStr = item.fecha.toLocaleDateString('es-MX', {
           year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit'
@@ -848,9 +998,10 @@
         return `
           <tr>
             <td>${fechaStr}</td>
-            <td><span class="badge ${badgeClass}">${item.tipo}</span></td>
-            <td><strong>${item.codigo}</strong></td>
-            <td>${item.detalle}</td>
+            <td><span class="badge ${badgeClass}">${item.tipo === "REPORTE_FALLA" ? "REPORTE DE FALLA" : item.tipo}</span></td>
+            <td><strong>${esc(item.codigo)}</strong></td>
+            <td>${esc(u.centroSalud || "—")}${u.clues ? `<br><small style="opacity:.7">${esc(u.clues)}</small>` : ""}</td>
+            <td>${esc(item.detalle)}</td>
             <td>${item.usuario}</td>
           </tr>
         `;
@@ -859,51 +1010,19 @@
 
     window.exportarCSVFiltrado = function() {
       // Reutiliza exactamente los mismos criterios activos actuales
-      const modo = document.getElementById("tipoFiltroFecha").value;
-      const mesStr = document.getElementById("inputMes").value;
-      const fInicio = document.getElementById("fechaInicio").value ? new Date(document.getElementById("fechaInicio").value + "T00:00:00") : null;
-      const fFin = document.getElementById("fechaFin").value ? new Date(document.getElementById("fechaFin").value + "T23:59:59") : null;
-
-      const filtrosActivos = {};
-      document.querySelectorAll(".pill-option.active").forEach(pill => {
-        const campo = pill.getAttribute("data-campo");
-        const val = document.getElementById(`val-${campo}`)?.value.toLowerCase() || "";
-        if (val) filtrosActivos[campo] = val;
-      });
-
-      const aExportar = movimientosGlobales.filter(m => {
-        if (modo === "MES" && mesStr) {
-          const [anho, mes] = mesStr.split("-");
-          if (m.fecha.getFullYear() !== parseInt(anho) || (m.fecha.getMonth() + 1) !== parseInt(mes)) return false;
-        } else if (modo === "RANGO") {
-          if (fInicio && m.fecha < fInicio) return false;
-          if (fFin && m.fecha > fFin) return false;
-        }
-
-        const eq = m.equipoData || {};
-        for (const [campo, criterio] of Object.entries(filtrosActivos)) {
-          let valorReal = "";
-          if (campo === "tipoEquipo") valorReal = (eq.tipoEquipo || "").toLowerCase();
-          else if (campo === "marca") valorReal = (eq.marca || "").toLowerCase();
-          else if (campo === "modelo") valorReal = (eq.modelo || "").toLowerCase();
-          else if (campo === "area") valorReal = (eq.ubicacionRef?.area || eq.area || "").toLowerCase();
-          else if (campo === "fechaAdquisicion" || campo === "fechaAlta" || campo === "fechaGarantia") {
-            valorReal = eq[campo] || "";
-          }
-          if (!valorReal.includes(criterio)) return false;
-        }
-        return true;
-      });
+      const aExportar = filtrarMovimientos();
 
       if (aExportar.length === 0) {
         Swal.fire('Sin datos', 'No hay registros en este filtro para exportar.', 'info');
         return;
       }
 
-      let csv = "Fecha,Tipo Movimiento,Codigo Equipo,Detalle,Responsable\n";
+      const c = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      let csv = "Fecha,Tipo Movimiento,Codigo Equipo,Clave CLUES,Centro de Salud,Area / Departamento,Prioridad,Detalle,Responsable\n";
       aExportar.forEach(m => {
         const f = m.fecha.toLocaleString('es-MX').replace(/,/g, '');
-        csv += `"${f}","${m.tipo}","${m.codigo}","${m.detalle.replace(/"/g, '""')}","${m.usuario}"\n`;
+        const u = ubicacionMov(m);
+        csv += [f, m.tipo, m.codigo, u.clues, u.centroSalud, u.area, PRIORIDADES[m.reporte?.prioridad]?.corta || "", m.detalle, m.usuario].map(c).join(",") + "\n";
       });
 
       const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' });

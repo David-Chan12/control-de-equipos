@@ -11,18 +11,20 @@
   const HOJAS = {
     "login.html":            ["01", "Acceso al sistema"],
     "registro.html":         ["--", "Registro deshabilitado"],
-    "index.html":            ["02", "Menú principal"],
-    "":                      ["02", "Menú principal"],
-    "alta.html":             ["03", "Alta de equipos"],
-    "escaner.html":          ["04", "Escáner de código QR"],
-    "inventario.html":       ["05", "Inventario y ubicación"],
-    "mantenimientos.html":   ["06", "Mantenimiento y servicios"],
-    "bajas.html":            ["07", "Bajas de equipos"],
-    "reportes_equipos.html": ["08", "Reportes de equipos"],
-    "reportes_accesos.html": ["09", "Auditoría de accesos"],
-    "gestion_usuarios.html": ["10", "Bitácora de cuentas"]
+    "fallas.html":           ["02", "Bandeja de reportes de fallas"],
+    "index.html":            ["03", "Menú principal"],
+    "":                      ["03", "Menú principal"],
+    "reportar_falla.html":   ["04", "Reporte de falla"],
+    "alta.html":             ["05", "Alta de equipos"],
+    "escaner.html":          ["06", "Escáner de código QR"],
+    "inventario.html":       ["07", "Inventario y ubicación"],
+    "mantenimientos.html":   ["08", "Mantenimiento y servicios"],
+    "bajas.html":            ["09", "Bajas de equipos"],
+    "reportes_equipos.html": ["10", "Reportes de equipos"],
+    "reportes_accesos.html": ["11", "Auditoría de accesos"],
+    "gestion_usuarios.html": ["12", "Bitácora de cuentas"]
   };
-  const TOTAL = "10";
+  const TOTAL = "12";
   const archivo = (location.pathname.split("/").pop() || "").toLowerCase();
   const [num, titulo] = HOJAS[archivo] || ["--", document.title];
 

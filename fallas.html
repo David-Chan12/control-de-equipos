@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bandeja de reportes de fallas | Jurisdicción Sanitaria No. 2</title>
+
+  <!-- Tipografía (Inter) e íconos (FontAwesome) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- SweetAlert2 para ventanas emergentes -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    /* ---------- Estructura base (los colores los pone plano.css según el modo) ---------- */
+    :root {
+      --yucatan-guinda: #8A1538;
+      --yucatan-guinda-suave: rgba(138, 21, 56, 0.08);
+      --yucatan-dorado: #C59B49;
+      --yucatan-dorado-suave: #FAF6EE;
+      --bg-principal: #f4f3ef;
+      --bg-tarjeta: #ffffff;
+      --texto-titulos: #18181b;
+      --texto-cuerpo: #4a4a52;
+      --texto-mutado: #71717a;
+      --borde-suave: #e5e2dc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-principal);
+      color: var(--texto-cuerpo);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+    nav {
+      background-color: var(--bg-tarjeta);
+      border-bottom: 1px solid var(--borde-suave);
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .nav-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .nav-acciones { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn-volver {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 16px; font-size: 0.85rem; font-weight: 700; text-decoration: none; cursor: pointer;
+    }
+    .nav-title { font-weight: 800; color: var(--texto-titulos); font-size: 1.1rem; }
+    .nav-title span { color: var(--yucatan-guinda); }
+    .main-container {
+      max-width: 1180px;
+      width: 94%;
+      margin: 32px auto 60px auto;
+      padding: 30px;
+      background-color: var(--bg-tarjeta);
+      border: 1px solid var(--borde-suave);
+    }
+    .header-seccion { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+    .header-seccion h2 { color: var(--texto-titulos); font-size: 1.9rem; font-weight: 800; }
+    .header-seccion h2 span { color: var(--yucatan-guinda); }
+    .sub { margin-top: 6px; color: var(--texto-mutado); line-height: 1.5; max-width: 720px; }
+    footer { text-align: center; padding: 22px; font-size: 0.8rem; color: var(--texto-mutado); border-top: 1px solid var(--borde-suave); }
+    .vacio { text-align: center; padding: 26px !important; opacity: .75; white-space: normal !important; }
+  </style>
+  <style>
+    /* ---------- Bandeja de reportes de fallas ---------- */
+    .btn-continuar { padding: 13px 24px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 22px; }
+    .kpi { padding: 14px 16px; border: 1px solid var(--borde-suave); display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; background: transparent; text-align: left; color: inherit; }
+    .kpi:hover { border-color: var(--yucatan-guinda); }
+    .kpi.activo { outline: 1px solid var(--yucatan-guinda); border-color: var(--yucatan-guinda); }
+    .kpi small { display: block; font-size: 0.64rem; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+    .kpi b { display: block; font-size: 2rem; line-height: 1.1; color: var(--texto-titulos); }
+    .kpi .prioridad__circulo { width: 22px; height: 22px; }
+
+    .filtros { display: grid; grid-template-columns: 1.5fr 1fr 1fr auto; gap: 10px; align-items: end; margin-bottom: 14px; }
+    .filtros label { display: block; margin-bottom: 4px; font-size: 0.7rem; }
+    .filtros input, .filtros select { width: 100%; padding: 9px 10px; border: 1px solid var(--borde-suave); }
+    @media (max-width: 860px) { .filtros { grid-template-columns: 1fr 1fr; } }
+
+    .tabla-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 11px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--borde-suave); }
+    td.falla { white-space: normal; min-width: 170px; }
+    tr.atendido td { opacity: .6; }
+    tr.alta.pendiente td:first-child { box-shadow: inset 3px 0 0 #e5484d; }
+    .etiqueta-nuevo { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 0.6rem; font-weight: 800; letter-spacing: .12em; border: 1px solid currentColor; color: var(--yucatan-dorado); animation: parpadeo 1.6s ease-in-out infinite; }
+    @keyframes parpadeo { 50% { opacity: .35; } }
+    .quien { display: block; font-size: 0.76rem; opacity: .7; }
+    .acciones { display: flex; gap: 6px; }
+    .btn-mini { padding: 6px 10px; cursor: pointer; font-size: 0.72rem; text-decoration: none !important; display: inline-flex; align-items: center; gap: 6px; }
+    .estado-pill { display: inline-block; padding: 3px 8px; }
+    .pie-tabla { margin-top: 12px; font-size: 0.8rem; opacity: .8; }
+    .sin-pendientes { text-align: center; padding: 40px 10px; }
+    .sin-pendientes i { font-size: 2.2rem; color: var(--verde, #16a34a); margin-bottom: 10px; display: block; }
+  </style>
+
+  <!-- 🦅 Fondo institucional (ala) -->
+  <style>
+    /* Tamaño del ala: igual en el fondo, el banner y el pie, para que se vea como una sola imagen */
+    :root { --ala-ancho: min(48vw, 640px, calc(100vh * 0.852)); }
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: var(--ala-ancho);
+      height: 100vh;
+      background: url("img/fondo_ala.png") left top / 100% auto no-repeat;
+      pointer-events: none;
+      z-index: -1;
+    }
+    /* El banner y el pie conservan su color, pero muestran el ala alineada con el fondo */
+    nav, footer, .header-institucional {
+      background-image: url("img/fondo_ala.png");
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      background-position: left top;
+      background-size: var(--ala-ancho) auto;
+    }
+  </style>
+  <!-- 🌓 Aplica el modo de color guardado antes de pintar (evita parpadeo) -->
+  <script>try{document.documentElement.dataset.tema=localStorage.getItem("js2_tema")||"oscuro"}catch(e){document.documentElement.dataset.tema="oscuro"}</script>
+  <!-- 📐 Tema "plano técnico" (colores, botones, tablas, hojas y cajetín) -->
+  <link rel="stylesheet" href="plano.css?v=8">
+  <script src="plano.js?v=8" defer></script>
+  <!-- 🔒 Guardia de sesión: solo correos autorizados (acceso completo), bitácora y cierre por inactividad -->
+  <style id="guardia-sesion">body{visibility:hidden}</style>
+  <script type="module">
+    import { protegerPagina } from "./seguridad.js";
+    protegerPagina();
+  </script>
+</head>
+<body>
+  <!-- 🏛️ Encabezado institucional permanente (igual en todas las páginas) -->
+  <header class="header-institucional">
+    <div class="encabezado-plano">
+      <img class="img-tema-oscuro" src="img/encabezado_plano_izq.png" alt="Gobierno del Estado de Yucatán - Servicios de Salud de Yucatán">
+      <img class="img-tema-claro" src="img/encabezado_claro_izq.png" alt="Gobierno del Estado de Yucatán - Servicios de Salud de Yucatán">
+      <img class="img-tema-oscuro" src="img/encabezado_plano_der.png" alt="Plataforma de Salud Yucatán">
+      <img class="img-tema-claro" src="img/encabezado_claro_der.png" alt="Plataforma de Salud Yucatán">
+    </div>
+  </header>
+
+  <nav>
+    <div class="nav-left">
+      <a href="index.html" class="btn-volver"><i class="fa-solid fa-table-cells-large"></i> Menú</a>
+      <div class="nav-title">Bandeja de <span>reportes de fallas</span></div>
+    </div>
+    <div class="nav-acciones">
+      <a href="reportar_falla.html" class="btn-volver"><i class="fa-solid fa-triangle-exclamation"></i> Reportar falla</a>
+    </div>
+  </nav>
+
+  <!--
+    BANDEJA DE REPORTES (primera página al iniciar sesión)
+    Muestra en tiempo real los equipos reportados (colección "reportes_fallas"),
+    primero los pendientes y por prioridad: ● Rojo = alta · ● Amarillo = media · ● Verde = baja.
+    "Atender" abre mantenimientos.html con el reporte ya seleccionado.
+  -->
+  <main class="main-container">
+    <div class="header-seccion">
+      <div>
+        <h2>Reportes de <span>fallas</span></h2>
+        <p class="sub" id="saludo">Antes de empezar, revisa los equipos reportados para darles prioridad.</p>
+      </div>
+      <a href="index.html" class="btn-submit btn-continuar" id="btnContinuar">Continuar al menú <i class="fa-solid fa-arrow-right"></i></a>
+    </div>
+
+    <!-- INDICADORES (también sirven como filtro rápido) -->
+    <div class="kpi-grid">
+      <button type="button" class="kpi activo" data-filtro-prioridad=""><span><small>Pendientes</small><b id="kPend">0</b></span><i class="fa-solid fa-inbox fa-lg"></i></button>
+      <button type="button" class="kpi" data-filtro-prioridad="ALTA"><span><small>Prioridad alta</small><b id="kAlta">0</b></span><span class="prioridad prioridad--alta"><span class="prioridad__circulo"></span></span></button>
+      <button type="button" class="kpi" data-filtro-prioridad="MEDIA"><span><small>Prioridad media</small><b id="kMedia">0</b></span><span class="prioridad prioridad--media"><span class="prioridad__circulo"></span></span></button>
+      <button type="button" class="kpi" data-filtro-prioridad="BAJA"><span><small>Prioridad baja</small><b id="kBaja">0</b></span><span class="prioridad prioridad--baja"><span class="prioridad__circulo"></span></span></button>
+      <div class="kpi" style="cursor:default;"><span><small>Nuevos desde tu última visita</small><b id="kNuevos">0</b></span><i class="fa-solid fa-bell fa-lg"></i></div>
+    </div>
+
+    <div class="filtros">
+      <div><label for="fBuscar">Buscar</label><input id="fBuscar" type="search" placeholder="Serie, CLUES, Centro de Salud, falla..."></div>
+      <div><label for="fCentro">Centro de Salud</label><select id="fCentro"><option value="">Todos</option></select></div>
+      <div><label for="fEstado">Estado</label>
+        <select id="fEstado">
+          <option value="PENDIENTE">Pendientes</option>
+          <option value="ATENDIDO">Atendidos</option>
+          <option value="CERRADO">Cerrados sin servicio</option>
+          <option value="">Todos</option>
+        </select>
+      </div>
+      <div><button type="button" class="btn-volver btn-mini" id="btnLimpiar">Limpiar</button></div>
+    </div>
+
+    <div class="tabla-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Prioridad</th>
+            <th>Clave CLUES</th>
+            <th>C.S.</th>
+            <th>Serie equipo</th>
+            <th>Departamento</th>
+            <th>Falla</th>
+            <th>Reportado</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tabla"><tr><td colspan="9" class="vacio">Cargando reportes...</td></tr></tbody>
+      </table>
+    </div>
+    <p class="pie-tabla" id="contador"></p>
+  </main>
+
+  <footer>
+    Servicios de Salud de Yucatán &copy; 2026 | Jurisdicción Sanitaria No. 2
+  </footer>
+
+  <script type="module">
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    const firebaseConfig = {
+      apiKey: "AIzaSyD_y1EWlyWL054e1k8T3mkB8ROUoMD3tWs",
+      authDomain: "control-de-equipos-762c4.firebaseapp.com",
+      projectId: "control-de-equipos-762c4",
+      storageBucket: "control-de-equipos-762c4.firebasestorage.app",
+      messagingSenderId: "711982599026",
+      appId: "1:711982599026:web:ba92c737011b38f882abeb",
+      measurementId: "G-X1M2R00M55"
+    };
+    const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    import { getFirestore, collection, onSnapshot, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { PRIORIDADES, circuloPrioridad, ordenarReportes, fechaDe, escaparHtml as esc } from "./catalogos.js";
+
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    const $ = (id) => document.getElementById(id);
+
+    let reportes = [];
+    let filtroPrioridad = "";
+    let ultimaVisita = 0;
+    let primeraCarga = true;
+    let claveVisita = "js2_bandeja_visita";
+
+    const ESTADOS = {
+      PENDIENTE: ["Pendiente", "estado-mantenimiento"],
+      ATENDIDO:  ["Atendido", "estado-disponible"],
+      CERRADO:   ["Cerrado", ""]
+    };
+    const hace = (d) => {
+      if (!d) return "—";
+      const min = Math.round((Date.now() - d) / 60000);
+      if (min < 1) return "Justo ahora";
+      if (min < 60) return `Hace ${min} min`;
+      const h = Math.round(min / 60);
+      if (h < 24) return `Hace ${h} h`;
+      const dias = Math.round(h / 24);
+      return dias === 1 ? "Ayer" : `Hace ${dias} días`;
+    };
+
+    // Última visita de ESTA cuenta (para marcar los reportes nuevos)
+    onAuthStateChanged(auth, (u) => {
+      if (!u) return;
+      claveVisita = "js2_bandeja_visita_" + (u.email || "").toLowerCase();
+      try { ultimaVisita = Number(localStorage.getItem(claveVisita) || 0); } catch {}
+      const nombre = window.usuarioActual?.nombre;
+      if (nombre) $("saludo").textContent = `Hola, ${nombre}. Antes de empezar, revisa los equipos reportados para darles prioridad.`;
+      pintar();
+    });
+    const guardarVisita = () => { try { localStorage.setItem(claveVisita, String(Date.now())); } catch {} };
+    window.addEventListener("pagehide", guardarVisita);
+    $("btnContinuar").addEventListener("click", guardarVisita);
+
+    // ---------- Reportes en tiempo real ----------
+    onSnapshot(collection(db, "reportes_fallas"), (snap) => {
+      const antes = new Set(reportes.map((r) => r.id));
+      reportes = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
+      // Aviso cuando llega un reporte nuevo mientras la bandeja está abierta
+      if (!primeraCarga) {
+        const llegados = reportes.filter((r) => !antes.has(r.id) && r.estado === "PENDIENTE");
+        if (llegados.length) avisarNuevo(llegados[0]);
+      }
+      primeraCarga = false;
+      pintar();
+    }, (error) => {
+      console.error("Error leyendo reportes:", error);
+      $("tabla").innerHTML = `<tr><td colspan="9" class="vacio">No se pudieron leer los reportes (${esc(error.code || error.message)}). Revisa las reglas de Firestore para "reportes_fallas".</td></tr>`;
+    });
+
+    function avisarNuevo(r) {
+      Swal.fire({
+        toast: true, position: "top-end", timer: 6000, showConfirmButton: false, icon: "warning",
+        title: `Nuevo reporte: ${r.falla}`, text: `${r.centroSalud || ""} · Serie ${r.numeroSerie || "S/N"}`
+      });
+      try {
+        const a = new (window.AudioContext || window.webkitAudioContext)();
+        [660, 880].forEach((f, i) => {
+          const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * 0.12;
+          o.frequency.value = f; g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.06, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+          o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.32);
+        });
+      } catch {}
+    }
+
+    // ---------- Pintar ----------
+    function pintar() {
+      const pend = reportes.filter((r) => r.estado === "PENDIENTE");
+      $("kPend").textContent = pend.length;
+      $("kAlta").textContent = pend.filter((r) => r.prioridad === "ALTA").length;
+      $("kMedia").textContent = pend.filter((r) => r.prioridad === "MEDIA").length;
+      $("kBaja").textContent = pend.filter((r) => r.prioridad === "BAJA").length;
+      $("kNuevos").textContent = pend.filter((r) => esNuevo(r)).length;
+
+      const centros = [...new Set(reportes.map((r) => r.centroSalud).filter(Boolean))].sort();
+      const sel = $("fCentro").value;
+      $("fCentro").innerHTML = '<option value="">Todos</option>' + centros.map((c) => `<option ${c === sel ? "selected" : ""}>${esc(c)}</option>`).join("");
+
+      const texto = $("fBuscar").value.trim().toLowerCase();
+      const estado = $("fEstado").value;
+      const lista = reportes.filter((r) =>
+        (!estado || r.estado === estado) &&
+        (!filtroPrioridad || r.prioridad === filtroPrioridad) &&
+        (!$("fCentro").value || r.centroSalud === $("fCentro").value) &&
+        (!texto || [r.numeroSerie, r.clues, r.centroSalud, r.departamento, r.falla, r.equipo, r.codigoInterno].join(" ").toLowerCase().includes(texto))
+      ).sort(ordenarReportes);
+
+      if (!lista.length) {
+        $("tabla").innerHTML = estado === "PENDIENTE" && !texto && !filtroPrioridad && !$("fCentro").value
+          ? '<tr><td colspan="9"><div class="sin-pendientes"><i class="fa-solid fa-circle-check"></i><b>No hay reportes pendientes.</b><br>Todos los equipos reportados ya fueron atendidos.</div></td></tr>'
+          : '<tr><td colspan="9" class="vacio">No hay reportes con estos filtros.</td></tr>';
+      } else {
+        $("tabla").innerHTML = lista.map((r) => {
+          const f = fechaDe(r.fecha);
+          const [nomEstado, claseEstado] = ESTADOS[r.estado] || [r.estado, ""];
+          return `
+            <tr class="${(r.prioridad || "").toLowerCase()} ${r.estado === "PENDIENTE" ? "pendiente" : "atendido"}">
+              <td>${circuloPrioridad(r.prioridad)}</td>
+              <td><strong>${esc(r.clues || "—")}</strong></td>
+              <td>${esc(r.centroSalud || "—")}</td>
+              <td>${esc(r.numeroSerie || "S/N")}<span class="quien">${esc(r.equipo || "")}</span></td>
+              <td>${esc(r.departamento || "—")}</td>
+              <td class="falla">${esc(r.falla)}${esNuevo(r) ? '<span class="etiqueta-nuevo">NUEVO</span>' : ""}</td>
+              <td>${hace(f)}<span class="quien">${esc(r.reportadoPor?.nombre || "")}</span></td>
+              <td><span class="badge-estado estado-pill ${claseEstado}">${nomEstado}</span></td>
+              <td><div class="acciones">
+                ${r.estado === "PENDIENTE" ? `<a class="btn-submit btn-mini" href="mantenimientos.html?reporte=${r.id}" title="Registrar el mantenimiento de este reporte"><i class="fa-solid fa-screwdriver-wrench"></i> Atender</a>` : ""}
+                <button type="button" class="btn-volver btn-mini" onclick="verReporte('${r.id}')" title="Ver detalles"><i class="fa-solid fa-eye"></i></button>
+              </div></td>
+            </tr>`;
+        }).join("");
+      }
+      $("contador").textContent = `Mostrando ${lista.length} de ${reportes.length} reportes`;
+    }
+    const esNuevo = (r) => r.estado === "PENDIENTE" && ultimaVisita && (fechaDe(r.fecha) || 0) > ultimaVisita;
+
+    // ---------- Filtros ----------
+    document.querySelectorAll("[data-filtro-prioridad]").forEach((b) => b.addEventListener("click", () => {
+      filtroPrioridad = b.dataset.filtroPrioridad;
+      document.querySelectorAll("[data-filtro-prioridad]").forEach((x) => x.classList.toggle("activo", x === b));
+      $("fEstado").value = "PENDIENTE";
+      pintar();
+    }));
+    ["fBuscar", "fCentro", "fEstado"].forEach((id) => $(id).addEventListener("input", pintar));
+    $("btnLimpiar").addEventListener("click", () => {
+      filtroPrioridad = ""; $("fBuscar").value = ""; $("fCentro").value = ""; $("fEstado").value = "PENDIENTE";
+      document.querySelectorAll("[data-filtro-prioridad]").forEach((x) => x.classList.toggle("activo", x.dataset.filtroPrioridad === ""));
+      pintar();
+    });
+    setInterval(pintar, 60000);   // actualiza los "hace X min"
+
+    // ---------- Detalle de un reporte ----------
+    window.verReporte = async (id) => {
+      const r = reportes.find((x) => x.id === id);
+      if (!r) return;
+      const f = fechaDe(r.fecha), fa = fechaDe(r.fechaAtencion);
+      const fila = (t, v) => `<tr><th style="text-align:left;padding:6px 10px;">${t}</th><td style="padding:6px 10px;">${v}</td></tr>`;
+      const res = await Swal.fire({
+        title: r.falla,
+        width: 640,
+        html: `<table style="width:100%;font-size:.88rem;border-collapse:collapse;">
+          ${fila("Prioridad", circuloPrioridad(r.prioridad) + " " + (PRIORIDADES[r.prioridad]?.nombre || ""))}
+          ${fila("Clave CLUES", esc(r.clues || "—"))}
+          ${fila("Centro de Salud", esc(r.centroSalud || "—"))}
+          ${fila("Departamento", esc(r.departamento || "—"))}
+          ${fila("Equipo", esc(`${r.equipo || ""} · Serie ${r.numeroSerie || "S/N"} · ${r.codigoInterno || ""}`))}
+          ${fila("Comentarios", esc(r.comentarios || "Sin comentarios"))}
+          ${fila("Reportado", esc(`${f ? f.toLocaleString("es-MX") : "—"} por ${r.reportadoPor?.nombre || r.reportadoPor?.email || "—"}`))}
+          ${fila("Estado", esc(ESTADOS[r.estado]?.[0] || r.estado) + (fa ? esc(` · ${fa.toLocaleString("es-MX")} por ${r.atendidoPor?.nombre || ""}`) : ""))}
+          ${r.motivoCierre ? fila("Motivo de cierre", esc(r.motivoCierre)) : ""}
+        </table>`,
+        showCancelButton: r.estado === "PENDIENTE",
+        showDenyButton: r.estado === "PENDIENTE",
+        confirmButtonText: r.estado === "PENDIENTE" ? '<i class="fa-solid fa-screwdriver-wrench"></i> Atender' : "Cerrar",
+        denyButtonText: "Cerrar sin servicio",
+        cancelButtonText: "Volver"
+      });
+      if (r.estado !== "PENDIENTE") return;
+      if (res.isConfirmed) window.location.href = `mantenimientos.html?reporte=${r.id}`;
+      if (res.isDenied) {
+        const m = await Swal.fire({
+          title: "Cerrar sin servicio", input: "text", inputLabel: "Motivo (ej. reporte duplicado, se resolvió solo...)",
+          inputValidator: (v) => !v.trim() && "Escribe el motivo", showCancelButton: true, confirmButtonText: "Cerrar reporte", cancelButtonText: "Cancelar"
+        });
+        if (!m.isConfirmed) return;
+        try {
+          await updateDoc(doc(db, "reportes_fallas", r.id), {
+            estado: "CERRADO", motivoCierre: m.value.trim(), fechaAtencion: serverTimestamp(),
+            atendidoPor: { uid: auth.currentUser?.uid || "", email: (auth.currentUser?.email || "").toLowerCase(), nombre: window.usuarioActual?.nombre || auth.currentUser?.email || "" }
+          });
+          window.registrarActividad?.("CIERRE_REPORTE", `Cerró sin servicio el reporte "${r.falla}" del equipo ${r.numeroSerie || r.codigoInterno}: ${m.value.trim()}`);
+          Swal.fire({ toast: true, position: "top-end", timer: 2500, showConfirmButton: false, icon: "success", title: "Reporte cerrado" });
+        } catch (e) {
+          Swal.fire("Error", "No se pudo cerrar el reporte.", "error");
+        }
+      }
+    };
+  </script>
+</body>
+</html>

@@ -50,6 +50,21 @@ service cloud.firestore {
       allow read, write: if autorizado();
     }
 
+    // ---------- Reportes de fallas ----------
+    // Se crean como PENDIENTE; después solo se puede cambiar su estado
+    // (ATENDIDO o CERRADO) y los datos de quién lo atendió. Nunca se borran.
+    match /reportes_fallas/{id} {
+      allow read: if autorizado();
+      allow create: if autorizado()
+        && request.resource.data.estado == 'PENDIENTE'
+        && request.resource.data.prioridad in ['ALTA', 'MEDIA', 'BAJA'];
+      allow update: if autorizado()
+        && request.resource.data.estado in ['PENDIENTE', 'ATENDIDO', 'CERRADO']
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['estado', 'mantenimientoId', 'fechaAtencion', 'atendidoPor', 'tecnico', 'motivoCierre']);
+      allow delete: if false;
+    }
+
     // ---------- Historiales y bitácora: se pueden agregar registros, ----------
     // ---------- pero nunca modificar ni borrar (para que sean confiables) ----------
     match /historial_movimientos/{id} {

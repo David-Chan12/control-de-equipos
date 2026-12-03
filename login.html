@@ -375,8 +375,8 @@
   <!-- 🌓 Aplica el modo de color guardado antes de pintar (evita parpadeo) -->
   <script>try{document.documentElement.dataset.tema=localStorage.getItem("js2_tema")||"oscuro"}catch(e){document.documentElement.dataset.tema="oscuro"}</script>
   <!-- 📐 Tema "plano técnico" (colores, botones, tablas, hojas y cajetín) -->
-  <link rel="stylesheet" href="plano.css?v=6">
-  <script src="plano.js?v=7" defer></script>
+  <link rel="stylesheet" href="plano.css?v=8">
+  <script src="plano.js?v=8" defer></script>
   <style>
     .aviso-acceso {
       margin-top: 22px;
@@ -572,9 +572,10 @@
           timer: 1800,
           showConfirmButton: false
         }).then(() => {
-          // Marca el inicio de actividad (lo usa seguridad.js) y entra sin dejar el login en el historial
+          // Marca el inicio de actividad (lo usa seguridad.js) y entra sin dejar el login en el historial.
+          // Lo primero que se ve es la bandeja de reportes de fallas, para darles prioridad.
           try { localStorage.setItem("js2_ultimaActividad", String(Date.now())); } catch {}
-          window.location.replace("index.html");
+          window.location.replace("fallas.html");
         });
 
       } catch (error) {

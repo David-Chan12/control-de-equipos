@@ -787,3 +787,45 @@ html[data-tema="medio"] .interruptor-tema button { color: rgba(255, 240, 235, 0.
   .it-perilla, .interruptor-tema button { transition: none !important; }
   .interruptor-tema.apretado .it-perilla, .it-rayos { animation: none !important; }
 }
+
+/* ---------- 20. PRIORIDAD DE FALLAS (círculos de color) ---------- */
+/* ● Rojo = alta (P.A.) · ● Amarillo = media (P.M.) · ● Verde = baja (P.B.) */
+.prioridad {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.prioridad__circulo {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--color-prioridad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-prioridad) 25%, transparent);
+}
+.prioridad--alta  { --color-prioridad: #e5484d; color: #e5484d; }
+.prioridad--media { --color-prioridad: #f5c518; color: #c99a00; }
+.prioridad--baja  { --color-prioridad: #2fbf71; color: #23a35e; }
+html[data-tema="oscuro"] .prioridad--media, html[data-tema="medio"] .prioridad--media { color: #f5c518; }
+html[data-tema="oscuro"] .prioridad--baja,  html[data-tema="medio"] .prioridad--baja  { color: #5fe39a; }
+html[data-tema="oscuro"] .prioridad--alta,  html[data-tema="medio"] .prioridad--alta  { color: #ff7d7d; }
+tr.alta.pendiente .prioridad__circulo { animation: latidoPrioridad 1.8s ease-in-out infinite; }
+@keyframes latidoPrioridad { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--color-prioridad) 10%, transparent); } }
+
+/* Pestañas y tarjetas de las páginas de fallas con los colores del modo */
+.pestana { font-family: var(--mono) !important; font-size: 0.72rem !important; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tinta-2) !important; border-color: var(--linea) !important; }
+.pestana.activa { background: var(--solido) !important; color: var(--sobre-solido) !important; }
+.pestanas, .ficha, .ficha-celda, .opcion-falla, .kpi, .opcion-reporte, .aviso-reporte, .aviso-reportes-pendientes { border-color: var(--tinta-4) !important; }
+.opcion-falla:has(input:checked), .kpi.activo { border-color: var(--cian) !important; outline-color: var(--cian) !important; background: rgba(var(--cian-rgb), 0.08) !important; }
+.opcion-falla i.icono, .paso-num { color: var(--cian) !important; }
+.paso-titulo, .opcion-falla .nombre, .ficha-celda b, .kpi b, .or-texto b { color: var(--tinta) !important; }
+.paso-titulo { font-family: var(--condensada); font-size: 1.35rem !important; text-transform: uppercase; letter-spacing: .02em; }
+.ficha-celda small, .kpi small { font-family: var(--mono); color: var(--cian); }
+.etiqueta-nuevo { color: var(--ambar) !important; font-family: var(--mono); }
